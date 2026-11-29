@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
-## Unreleased
+## [12.12.0](https://github.com/locize/locize-cli/compare/v12.11.1...v12.12.0) - 2026-11-29
 
 - Branches are workspaces now, as in Locize v3: new commands `create-workspace`,
   `merge-workspace` and `delete-workspace`, the option `--workspace` (`--ws`)
