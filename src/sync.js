@@ -812,7 +812,7 @@ const bootstrapRemoteLanguages = async (opt) => {
 }
 
 async function continueToSync (opt) {
-  console.log(colors.grey('checking remote (locize)...'))
+  console.log(colors.grey('checking remote (Locize)...'))
   let remoteLanguages
   try {
     remoteLanguages = await getRemoteLanguages(opt)

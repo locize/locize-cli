@@ -61,10 +61,10 @@ const missingApiKey = () => console.error(colors.red(loginExpired
 const program = new Command()
 
 program
-  .description('The official locize CLI.')
+  .description('The official Locize CLI.')
   .version('__packageVersion__') // This string is replaced with the actual version at build time by rollup
 // .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-// .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`);
+// .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`);
 
 program
   .command('migrate')
@@ -80,7 +80,7 @@ program
   .option('-r, --replace <true|false>', 'This will empty the optionally existing namespace before saving the new translations. (default: false)', 'false')
   .option('-d, --download <true|false>', 'Download all translations after migration. (default: false)', 'false')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+  .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
   .action((options) => {
     if (options.configPath) config = readConfig(options.configPath) || config
@@ -142,7 +142,7 @@ program
   .option('-l, --language <lng>', 'The language that should be targeted')
   .option('-v, --ver <version>', 'The version that should be targeted (default: latest)')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+  .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
   .action((namespace, key, value, options) => {
     if (options.configPath) config = readConfig(options.configPath) || config
@@ -205,7 +205,7 @@ program
   .option('-l, --language <lng>', 'The language that should be targeted (omitting this attribute will result in removing the key from all languages)')
   .option('-v, --ver <version>', 'The version that should be targeted (default: latest)')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+  .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
   .action((namespace, keys, options) => {
     if (options.configPath) config = readConfig(options.configPath) || config
@@ -282,7 +282,7 @@ program
   .option('--ws, --workspace <workspace>', 'The workspace name (or id) that should be targeted')
   .option('-b, --branch <branch>', 'The branch name (or id) that should be targeted (deprecated: use --workspace)')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+  .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
   .action((options) => {
     if (options.configPath) config = readConfig(options.configPath) || config
@@ -365,7 +365,7 @@ program
   .option('-l, --language <lng>', 'The language that should be targeted')
   .option('-v, --ver <version>', 'The version that should be targeted (default: latest)')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+  .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
   .action((namespace, key, options) => {
     if (options.configPath) config = readConfig(options.configPath) || config
@@ -413,7 +413,7 @@ program
 program
   .command('sync')
   .alias('s')
-  .description('synchronizes locize with your repository (or any other local directory)')
+  .description('synchronizes Locize with your repository (or any other local directory)')
   .option('-k, --api-key <apiKey>', 'The api-key that should be used')
   .option('-i, --project-id <projectId>', 'The project-id that should be used')
   .option('-v, --ver <version>', 'Found namespaces will be matched to this version (default: latest)')
@@ -430,8 +430,8 @@ program
   .option('--review <true|false>', 'Send target languages as review proposals instead of writing them directly; needs --reference-language-only false and review proposals enabled for those languages. (default: false)', 'false')
   .option('--needs-review <true|false>', 'Write target languages directly but mark every sent value as needing review (the editor lists them in the review queue until someone confirms them); needs --reference-language-only false. Ignored together with --review true. (default: false)', 'false')
   .option('--auto-translate-languages <lng1,lng2>', 'Restrict auto-translation to these target languages only (comma separated). Only effective together with --auto-translate and when updating the reference language. If omitted, all languages are auto-translated.')
-  .option('-S, --skip-delete <true|false>', 'This will skip the removal of keys on locize. (default: false)', 'false')
-  .option('-D, --delete-remote-namespace <true|false>', 'This will delete a complete namespace on locize, if a local file in reference language was deleted. (default: false)', 'false')
+  .option('-S, --skip-delete <true|false>', 'This will skip the removal of keys on Locize. (default: false)', 'false')
+  .option('-D, --delete-remote-namespace <true|false>', 'This will delete a complete namespace on Locize, if a local file in reference language was deleted. (default: false)', 'false')
   .option('-m, --path-mask <mask>', 'This will define the folder and file structure; do not add a file extension (default: {{language}}/{{namespace}})', `{{language}}${path.sep}{{namespace}}`)
   .option('-P, --language-folder-prefix <prefix>', 'This will be added as a local folder name prefix in front of the language.', '')
   .option('-d, --dry <true|false>', 'Dry run (default: false)', 'false')
@@ -447,7 +447,7 @@ program
   .option('--ws, --workspace <workspace>', 'The workspace name (or id) that should be targeted')
   .option('-b, --branch <branch>', 'The branch name (or id) that should be targeted (deprecated: use --workspace)')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+  .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
   .action((options) => {
     if (options.configPath) config = readConfig(options.configPath) || config
@@ -555,7 +555,7 @@ program
 program
   .command('save-missing')
   .alias('sm')
-  .description('saves missing keys to locize from your repository (or any other local directory)')
+  .description('saves missing keys to Locize from your repository (or any other local directory)')
   .option('-k, --api-key <apiKey>', 'The api-key that should be used')
   .option('-i, --project-id <projectId>', 'The project-id that should be used')
   .option('-v, --ver <version>', 'Found namespaces will be matched to this version (default: latest)')
@@ -568,7 +568,7 @@ program
   .option('-l, --language <lng>', 'The language that should be targeted')
   .option('-n, --namespace <ns>', 'The namespace that should be targeted (you can also pass a comma separated list)')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+  .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
   .action((options) => {
     if (options.configPath) config = readConfig(options.configPath) || config
@@ -645,7 +645,7 @@ program
   .option('-i, --project-id <projectId>', 'The project-id that should be used')
   .option('--iv, --ignore-if-version-exists <true|false>', 'The project-id that should be used (default: false)', 'false')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+  .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
   .action((fromVersion, options) => {
     if (options.configPath) config = readConfig(options.configPath) || config
@@ -699,7 +699,7 @@ program
   .option('-k, --api-key <apiKey>', 'The api-key that should be used')
   .option('-i, --project-id <projectId>', 'The project-id that should be used')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+  .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
   .action((version, options) => {
     if (options.configPath) config = readConfig(options.configPath) || config
@@ -748,7 +748,7 @@ program
   .option('-i, --project-id <projectId>', 'The project-id that should be used')
   .option('-t, --tenants <true|false>', 'Publish also tenants (if using multi-tenant setup) (default: false)', 'false')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+  .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
   .action((options) => {
     if (options.configPath) config = readConfig(options.configPath) || config
@@ -802,7 +802,7 @@ program
   .option('-i, --project-id <projectId>', 'The project-id that should be used')
   .option('-v, --ver <version>', 'The version that should be targeted (default: latest)')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+  .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
   .action((namespace, options) => {
     if (options.configPath) config = readConfig(options.configPath) || config
@@ -894,7 +894,7 @@ for (const term of ['workspace', 'branch']) {
     .option('-v, --ver <version>', 'The target version to be used to copy to (default: latest)')
     .option('-i, --project-id <projectId>', 'The project-id that should be used')
     .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-    .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+    .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
     .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
     .action((name, options) => {
       if (options.configPath) config = readConfig(options.configPath) || config
@@ -947,7 +947,7 @@ for (const term of ['workspace', 'branch']) {
     .option('-i, --project-id <projectId>', 'The project-id that should be used')
     .option('-d, --delete <true|false>', `This will delete the ${term} after merging. (default: false)`, 'false')
     .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-    .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+    .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
     .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
     .action((name, options) => {
       if (options.configPath) config = readConfig(options.configPath) || config
@@ -998,7 +998,7 @@ for (const term of ['workspace', 'branch']) {
     .option('-k, --api-key <apiKey>', 'The api-key that should be used')
     .option('-i, --project-id <projectId>', 'The project-id that should be used')
     .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-    .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+    .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
     .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
     .action((name, options) => {
       if (options.configPath) config = readConfig(options.configPath) || config
