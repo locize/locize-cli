@@ -14,7 +14,8 @@ const handleError = (err) => {
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const deleteBranch = async (opt) => {
-  const { res, obj, err } = await request(opt.apiEndpoint + '/branch/' + opt.branch, {
+  const term = opt.term === 'workspace' ? 'workspace' : 'branch'
+  const { res, obj, err } = await request(opt.apiEndpoint + '/workspace/' + opt.branch, {
     method: 'delete',
     headers: {
       Authorization: opt.apiKey
@@ -22,7 +23,7 @@ const deleteBranch = async (opt) => {
   })
 
   if (err || (obj && (obj.errorMessage || obj.message))) {
-    console.log(colors.red('deleting branch failed...'))
+    console.log(colors.red('deleting ' + term + ' failed...'))
     if (err) {
       console.error(colors.red(err.message))
       throw err
@@ -59,7 +60,7 @@ const deleteBranch = async (opt) => {
     }
     break
   }
-  console.log(colors.green(`deleting branch "${opt.branch}" succesfully requested`))
+  console.log(colors.green(`deleting ${term} "${opt.branch}" succesfully requested`))
   // done
 }
 
@@ -74,7 +75,7 @@ const deleteBranchEntry = async (opt) => {
   if (isValidUuid(opt.branch)) b = branches.find((br) => br.id === opt.branch)
   if (!b) b = branches.find((br) => br.name === opt.branch)
   if (!b) {
-    handleError(new Error(`Branch ${opt.branch} not found!`))
+    handleError(new Error(`${opt.term === 'workspace' ? 'Workspace' : 'Branch'} ${opt.branch} not found!`))
   }
   opt.branch = b.id
   await deleteBranch(opt)

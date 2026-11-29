@@ -17,9 +17,9 @@ describe('mergeBranch (fetch-only mock)', () => {
     let jobCallCount = 0
     global.fetch = createFetchSimulator([
       // getBranches
-      jsonHandler('/branches/', [{ id: 'bid', name: 'main', version: 'v1' }]),
+      jsonHandler('/workspaces/', [{ id: 'bid', name: 'main', version: 'v1' }]),
       // merge
-      jsonHandler('/branch/merge/bid', { jobId: 'jid' }, 200),
+      jsonHandler('/workspace/merge/bid', { jobId: 'jid' }, 200),
       // getJob polling
       {
         match: (url) => url.includes('/jobs/bid/jid'),
@@ -41,10 +41,10 @@ describe('mergeBranch (fetch-only mock)', () => {
       let branchCalls = 0
       global.fetch = createFetchSimulator([
         {
-          match: (url) => url.includes('/branches/'),
-          response: () => jsonHandler('/branches/', (++branchCalls === 1 || listedAfterMerge) ? [{ id: 'bid', name: 'main' }] : []).response()
+          match: (url) => url.includes('/workspaces/'),
+          response: () => jsonHandler('/workspaces/', (++branchCalls === 1 || listedAfterMerge) ? [{ id: 'bid', name: 'main' }] : []).response()
         },
-        jsonHandler('/branch/merge/bid', { jobId: 'jid' }),
+        jsonHandler('/workspace/merge/bid', { jobId: 'jid' }),
         jsonHandler('/jobs/bid/jid', { message: 'Unauthorized' }, 401)
       ])
       return mergeBranch({ apiEndpoint: 'http://api', apiKey: 'key', projectId: 'p', branch: 'main', delete: true })

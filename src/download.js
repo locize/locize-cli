@@ -329,8 +329,11 @@ async function download (opt) {
   }
   // marked values leave a gettext file as "#, fuzzy": the unpublished rows are pulled raw for it
   if (opt.unpublished && formats.GETTEXT_FORMATS.indexOf(opt.format) > -1) opt.raw = true
+  const term = opt.workspace != null ? 'workspace' : 'branch'
+  opt.branch = opt.workspace ?? opt.branch
+  opt.term = term
   if (opt.branch === '') {
-    throw new Error('The branch name seems invalid!')
+    throw new Error(`The ${term} name seems invalid!`)
   }
   if (opt.branch) {
     const branches = await getBranches(opt)
@@ -338,7 +341,7 @@ async function download (opt) {
     if (isValidUuid(opt.branch)) b = branches.find((br) => br.id === opt.branch)
     if (!b) b = branches.find((br) => br.name === opt.branch)
     if (!b) {
-      throw new Error(`Branch ${opt.branch} not found!`)
+      throw new Error(`${term === 'workspace' ? 'Workspace' : 'Branch'} ${opt.branch} not found!`)
     }
     opt.projectId = b.id
     opt.version = b.version

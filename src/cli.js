@@ -278,8 +278,9 @@ program
   .option('-m, --path-mask <mask>', 'This will define the folder and file structure; do not add a file extension (default: {{language}}/{{namespace}})', `{{language}}${path.sep}{{namespace}}`)
   .option('-c, --clean <true|false>', 'Removes what the path mask wrote into --path (language folders or files; dot entries stay). Refused when --path is the working directory or a git repository root, unless the path mask starts with a folder (default: false)', 'false')
   .option('--up, --unpublished <true|false>', 'Downloads the current (unpublished) translations. Counts as private downloads: included from the Growth plan on, refused (403) on Free, Starter and Starter-Plus (default: false)', 'false')
-  .option('--oo, --overridden-only <true|false>', 'Downloads only the current overridden (unpublished) translations of a tenant or branch project. Counts as private downloads: included from the Growth plan on, refused (403) on Free, Starter and Starter-Plus (default: false)', 'false')
-  .option('-b, --branch <branch>', 'The branch name (or id) that should be targeted')
+  .option('--oo, --overridden-only <true|false>', 'Downloads only the current overridden (unpublished) translations of a tenant or workspace project. Counts as private downloads: included from the Growth plan on, refused (403) on Free, Starter and Starter-Plus (default: false)', 'false')
+  .option('--ws, --workspace <workspace>', 'The workspace name (or id) that should be targeted')
+  .option('-b, --branch <branch>', 'The branch name (or id) that should be targeted (deprecated: use --workspace)')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
   .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
@@ -323,6 +324,7 @@ program
     const pathMask = options.pathMask
 
     const branch = options.branch
+    const workspace = options.workspace
 
     download({
       cdnType: cdnType || cdnTypeOfEndpoint(apiEndpoint),
@@ -341,6 +343,7 @@ program
       pathMask,
       unpublished,
       branch,
+      workspace,
       overriddenOnly
     })
   })
@@ -440,8 +443,9 @@ program
   .option('--ls, --languages <lng1,lng2>', 'The languages that should be targeted')
   .option('-n, --namespace <ns>', 'The namespace that should be targeted (you can also pass a comma separated list)')
   .option('--up, --unpublished <true|false>', 'Downloads the current (unpublished) translations. Counts as private downloads: included from the Growth plan on, refused (403) on Free, Starter and Starter-Plus (default: false)', 'false')
-  .option('--oo, --overridden-only <true|false>', 'Downloads only the current overridden (unpublished) translations of a tenant or branch project. Counts as private downloads: included from the Growth plan on, refused (403) on Free, Starter and Starter-Plus (default: false)', 'false')
-  .option('-b, --branch <branch>', 'The branch name (or id) that should be targeted')
+  .option('--oo, --overridden-only <true|false>', 'Downloads only the current overridden (unpublished) translations of a tenant or workspace project. Counts as private downloads: included from the Growth plan on, refused (403) on Free, Starter and Starter-Plus (default: false)', 'false')
+  .option('--ws, --workspace <workspace>', 'The workspace name (or id) that should be targeted')
+  .option('-b, --branch <branch>', 'The branch name (or id) that should be targeted (deprecated: use --workspace)')
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
   .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
@@ -500,6 +504,7 @@ program
     const autoCreatePath = options.autoCreatePath === 'true'
     const backupDeletedPath = options.backupDeletedPath
     const branch = options.branch
+    const workspace = options.workspace
 
     sync({
       cdnType: cdnType || cdnTypeOfEndpoint(apiEndpoint),
@@ -534,6 +539,7 @@ program
       autoCreatePath,
       backupDeletedPath,
       branch,
+      workspace,
       overriddenOnly
     })
   })
@@ -876,155 +882,163 @@ program
     console.log()
   })
 
-program
-  .command('create-branch <branch>')
-  .alias('cb')
-  .description('create branch')
-  .option('-k, --api-key <apiKey>', 'The api-key that should be used')
-  .option('-v, --ver <version>', 'The target version to be used to copy to (default: latest)')
-  .option('-i, --project-id <projectId>', 'The project-id that should be used')
-  .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
-  .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
-  .action((branch, options) => {
-    if (options.configPath) config = readConfig(options.configPath) || config
+// the workspace commands and the deprecated branch commands run the same code; the branch commands keep their
+// aliases and printed lines, as customers' CI may parse them
+for (const term of ['workspace', 'branch']) {
+  const deprecated = (verb) => term === 'branch' ? ` (deprecated: use ${verb}-workspace)` : ''
+  const createCmd = program.command(`create-${term} <${term}>`)
+  if (term === 'branch') createCmd.alias('cb')
+  createCmd
+    .description(`create ${term}${deprecated('create')}`)
+    .option('-k, --api-key <apiKey>', 'The api-key that should be used')
+    .option('-v, --ver <version>', 'The target version to be used to copy to (default: latest)')
+    .option('-i, --project-id <projectId>', 'The project-id that should be used')
+    .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
+    .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+    .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
+    .action((name, options) => {
+      if (options.configPath) config = readConfig(options.configPath) || config
 
-    const cdnType = options.cdnType || config.cdnType || process.env.LOCIZE_CDN_TYPE
+      const cdnType = options.cdnType || config.cdnType || process.env.LOCIZE_CDN_TYPE
 
-    let apiEndpoint = options.apiEndpoint || config.apiEndpoint || process.env.LOCIZE_API_ENDPOINT || defaultApiEndpoint
-    if (cdnType) apiEndpoint = fixApiPath(apiEndpoint, cdnType)
+      let apiEndpoint = options.apiEndpoint || config.apiEndpoint || process.env.LOCIZE_API_ENDPOINT || defaultApiEndpoint
+      if (cdnType) apiEndpoint = fixApiPath(apiEndpoint, cdnType)
 
-    const apiKey = options.apiKey || config.apiKey || process.env.LOCIZE_API_KEY || process.env.LOCIZE_KEY || loginToken
-    if (!apiKey) {
-      missingApiKey()
-      process.exit(1)
-      return
-    }
+      const apiKey = options.apiKey || config.apiKey || process.env.LOCIZE_API_KEY || process.env.LOCIZE_KEY || loginToken
+      if (!apiKey) {
+        missingApiKey()
+        process.exit(1)
+        return
+      }
 
-    const projectId = options.projectId || config.projectId || process.env.LOCIZE_PROJECTID || process.env.LOCIZE_PID
-    if (!projectId) {
-      console.error(colors.red('  error: missing required argument `projectId`'))
-      process.exit(1)
-      return
-    }
+      const projectId = options.projectId || config.projectId || process.env.LOCIZE_PROJECTID || process.env.LOCIZE_PID
+      if (!projectId) {
+        console.error(colors.red('  error: missing required argument `projectId`'))
+        process.exit(1)
+        return
+      }
 
-    const version = options.ver || config.ver || config.version || process.env.LOCIZE_VERSION || process.env.LOCIZE_VER || 'latest'
+      const version = options.ver || config.ver || config.version || process.env.LOCIZE_VERSION || process.env.LOCIZE_VER || 'latest'
 
-    createBranch({
-      cdnType: cdnType || cdnTypeOfEndpoint(apiEndpoint),
-      apiKey,
-      projectId,
-      apiEndpoint,
-      version,
-      branch
+      createBranch({
+        cdnType: cdnType || cdnTypeOfEndpoint(apiEndpoint),
+        apiKey,
+        projectId,
+        apiEndpoint,
+        version,
+        branch: name,
+        term
+      })
     })
-  })
-  .on('--help', () => {
-    console.log('  Examples:')
-    console.log()
-    console.log('    $ locize create-branch featureX')
-    console.log('    $ locize create-branch featureX --ver production')
-    console.log('    $ locize create-branch featureX --api-key <apiKey> --project-id <projectId> --ver <version>')
-    console.log()
-  })
-
-program
-  .command('merge-branch <branch>')
-  .alias('mb')
-  .description('merge branch')
-  .option('-k, --api-key <apiKey>', 'The api-key that should be used')
-  .option('-i, --project-id <projectId>', 'The project-id that should be used')
-  .option('-d, --delete <true|false>', 'This will delete the branch after merging. (default: false)', 'false')
-  .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
-  .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
-  .action((branch, options) => {
-    if (options.configPath) config = readConfig(options.configPath) || config
-
-    const cdnType = options.cdnType || config.cdnType || process.env.LOCIZE_CDN_TYPE
-
-    let apiEndpoint = options.apiEndpoint || config.apiEndpoint || process.env.LOCIZE_API_ENDPOINT || defaultApiEndpoint
-    if (cdnType) apiEndpoint = fixApiPath(apiEndpoint, cdnType)
-
-    const apiKey = options.apiKey || config.apiKey || process.env.LOCIZE_API_KEY || process.env.LOCIZE_KEY || loginToken
-    if (!apiKey) {
-      missingApiKey()
-      process.exit(1)
-      return
-    }
-
-    const projectId = options.projectId || config.projectId || process.env.LOCIZE_PROJECTID || process.env.LOCIZE_PID
-    if (!projectId) {
-      console.error(colors.red('  error: missing required argument `projectId`'))
-      process.exit(1)
-      return
-    }
-
-    mergeBranch({
-      cdnType: cdnType || cdnTypeOfEndpoint(apiEndpoint),
-      apiKey,
-      projectId,
-      apiEndpoint,
-      delete: options.delete === 'true',
-      branch
+    .on('--help', () => {
+      console.log('  Examples:')
+      console.log()
+      console.log(`    $ locize create-${term} featureX`)
+      console.log(`    $ locize create-${term} featureX --ver production`)
+      console.log(`    $ locize create-${term} featureX --api-key <apiKey> --project-id <projectId> --ver <version>`)
+      console.log()
     })
-  })
-  .on('--help', () => {
-    console.log('  Examples:')
-    console.log()
-    console.log('    $ locize merge-branch featureX')
-    console.log('    $ locize merge-branch <projectId-of-branch>')
-    console.log('    $ locize merge-branch featureX --delete true')
-    console.log('    $ locize merge-branch featureX --api-key <apiKey> --project-id <projectId> --delete true')
-    console.log()
-  })
 
-program
-  .command('delete-branch <branch>')
-  .alias('db')
-  .description('delete branch')
-  .option('-k, --api-key <apiKey>', 'The api-key that should be used')
-  .option('-i, --project-id <projectId>', 'The project-id that should be used')
-  .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
-  .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
-  .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
-  .action((branch, options) => {
-    if (options.configPath) config = readConfig(options.configPath) || config
+  const mergeCmd = program.command(`merge-${term} <${term}>`)
+  if (term === 'branch') mergeCmd.alias('mb')
+  mergeCmd
+    .description(`merge ${term}${deprecated('merge')}`)
+    .option('-k, --api-key <apiKey>', 'The api-key that should be used')
+    .option('-i, --project-id <projectId>', 'The project-id that should be used')
+    .option('-d, --delete <true|false>', `This will delete the ${term} after merging. (default: false)`, 'false')
+    .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
+    .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+    .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
+    .action((name, options) => {
+      if (options.configPath) config = readConfig(options.configPath) || config
 
-    const cdnType = options.cdnType || config.cdnType || process.env.LOCIZE_CDN_TYPE
+      const cdnType = options.cdnType || config.cdnType || process.env.LOCIZE_CDN_TYPE
 
-    let apiEndpoint = options.apiEndpoint || config.apiEndpoint || process.env.LOCIZE_API_ENDPOINT || defaultApiEndpoint
-    if (cdnType) apiEndpoint = fixApiPath(apiEndpoint, cdnType)
+      let apiEndpoint = options.apiEndpoint || config.apiEndpoint || process.env.LOCIZE_API_ENDPOINT || defaultApiEndpoint
+      if (cdnType) apiEndpoint = fixApiPath(apiEndpoint, cdnType)
 
-    const apiKey = options.apiKey || config.apiKey || process.env.LOCIZE_API_KEY || process.env.LOCIZE_KEY || loginToken
-    if (!apiKey) {
-      missingApiKey()
-      process.exit(1)
-      return
-    }
+      const apiKey = options.apiKey || config.apiKey || process.env.LOCIZE_API_KEY || process.env.LOCIZE_KEY || loginToken
+      if (!apiKey) {
+        missingApiKey()
+        process.exit(1)
+        return
+      }
 
-    const projectId = options.projectId || config.projectId || process.env.LOCIZE_PROJECTID || process.env.LOCIZE_PID
-    if (!projectId) {
-      console.error(colors.red('  error: missing required argument `projectId`'))
-      process.exit(1)
-      return
-    }
+      const projectId = options.projectId || config.projectId || process.env.LOCIZE_PROJECTID || process.env.LOCIZE_PID
+      if (!projectId) {
+        console.error(colors.red('  error: missing required argument `projectId`'))
+        process.exit(1)
+        return
+      }
 
-    deleteBranch({
-      cdnType: cdnType || cdnTypeOfEndpoint(apiEndpoint),
-      apiKey,
-      projectId,
-      apiEndpoint,
-      branch
+      mergeBranch({
+        cdnType: cdnType || cdnTypeOfEndpoint(apiEndpoint),
+        apiKey,
+        projectId,
+        apiEndpoint,
+        delete: options.delete === 'true',
+        branch: name,
+        term
+      })
     })
-  })
-  .on('--help', () => {
-    console.log('  Examples:')
-    console.log()
-    console.log('    $ locize delete-branch featureX')
-    console.log('    $ locize delete-branch featureX --api-key <apiKey> --project-id <projectId>')
-    console.log()
-  })
+    .on('--help', () => {
+      console.log('  Examples:')
+      console.log()
+      console.log(`    $ locize merge-${term} featureX`)
+      console.log(`    $ locize merge-${term} <projectId-of-${term}>`)
+      console.log(`    $ locize merge-${term} featureX --delete true`)
+      console.log(`    $ locize merge-${term} featureX --api-key <apiKey> --project-id <projectId> --delete true`)
+      console.log()
+    })
+
+  const deleteCmd = program.command(`delete-${term} <${term}>`)
+  if (term === 'branch') deleteCmd.alias('db')
+  deleteCmd
+    .description(`delete ${term}${deprecated('delete')}`)
+    .option('-k, --api-key <apiKey>', 'The api-key that should be used')
+    .option('-i, --project-id <projectId>', 'The project-id that should be used')
+    .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
+    .option('-C, --config-path <configPath>', `Specify the path to the optional locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
+    .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
+    .action((name, options) => {
+      if (options.configPath) config = readConfig(options.configPath) || config
+
+      const cdnType = options.cdnType || config.cdnType || process.env.LOCIZE_CDN_TYPE
+
+      let apiEndpoint = options.apiEndpoint || config.apiEndpoint || process.env.LOCIZE_API_ENDPOINT || defaultApiEndpoint
+      if (cdnType) apiEndpoint = fixApiPath(apiEndpoint, cdnType)
+
+      const apiKey = options.apiKey || config.apiKey || process.env.LOCIZE_API_KEY || process.env.LOCIZE_KEY || loginToken
+      if (!apiKey) {
+        missingApiKey()
+        process.exit(1)
+        return
+      }
+
+      const projectId = options.projectId || config.projectId || process.env.LOCIZE_PROJECTID || process.env.LOCIZE_PID
+      if (!projectId) {
+        console.error(colors.red('  error: missing required argument `projectId`'))
+        process.exit(1)
+        return
+      }
+
+      deleteBranch({
+        cdnType: cdnType || cdnTypeOfEndpoint(apiEndpoint),
+        apiKey,
+        projectId,
+        apiEndpoint,
+        branch: name,
+        term
+      })
+    })
+    .on('--help', () => {
+      console.log('  Examples:')
+      console.log()
+      console.log(`    $ locize delete-${term} featureX`)
+      console.log(`    $ locize delete-${term} featureX --api-key <apiKey> --project-id <projectId>`)
+      console.log()
+    })
+}
 
 program
   .command('login')

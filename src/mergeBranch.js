@@ -7,19 +7,20 @@ import getBranchJob from './getBranchJob.js'
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const merge = async (opt) => {
+  const term = opt.term === 'workspace' ? 'workspace' : 'branch'
   const queryParams = new URLSearchParams()
   if (opt.delete) {
     queryParams.append('delete', 'true')
   }
   const queryString = queryParams.size > 0 ? '?' + queryParams.toString() : ''
-  const { res, obj, err } = await request(opt.apiEndpoint + '/branch/merge/' + opt.branch + queryString, {
+  const { res, obj, err } = await request(opt.apiEndpoint + '/workspace/merge/' + opt.branch + queryString, {
     method: 'post',
     headers: {
       Authorization: opt.apiKey
     }
   })
   if (err || (obj && (obj.errorMessage || obj.message))) {
-    console.log(colors.red('merging branch failed...'))
+    console.log(colors.red('merging ' + term + ' failed...'))
     if (err) {
       console.error(colors.red(err.message))
       throw err
@@ -54,7 +55,7 @@ const merge = async (opt) => {
     }
     break
   }
-  console.log(colors.green('merging branch successful'))
+  console.log(colors.green('merging ' + term + ' successful'))
 }
 
 // handleError removed (unused)
@@ -65,7 +66,7 @@ const mergeBranch = async (opt) => {
   if (isValidUuid(opt.branch)) b = branches.find((br) => br.id === opt.branch)
   if (!b) b = branches.find((br) => br.name === opt.branch)
   if (!b) {
-    throw new Error(`Branch ${opt.branch} not found!`)
+    throw new Error(`${opt.term === 'workspace' ? 'Workspace' : 'Branch'} ${opt.branch} not found!`)
   }
   opt.branch = b.id
   await merge(opt)

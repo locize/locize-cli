@@ -10,6 +10,7 @@ const handleError = (err) => {
 }
 
 const createBranch = async (opt) => {
+  const term = opt.term === 'workspace' ? 'workspace' : 'branch'
   let branches
   try {
     branches = await getBranches(opt)
@@ -19,11 +20,11 @@ const createBranch = async (opt) => {
 
   const b = branches && branches.find((br) => br.name === opt.branch)
   if (b) {
-    console.log(colors.green('creating branch "' + b.name + '" (' + b.id + ') not necessary, because already existing'))
+    console.log(colors.green('creating ' + term + ' "' + b.name + '" (' + b.id + ') not necessary, because already existing'))
     return b
   }
 
-  const { res, obj, err } = await request(opt.apiEndpoint + '/branch/create/' + opt.projectId + '/' + opt.version, {
+  const { res, obj, err } = await request(opt.apiEndpoint + '/workspace/create/' + opt.projectId + '/' + opt.version, {
     method: 'post',
     headers: {
       Authorization: opt.apiKey
@@ -32,7 +33,7 @@ const createBranch = async (opt) => {
   })
 
   if (err || (obj && (obj.errorMessage || obj.message))) {
-    console.log(colors.red('creating branch failed...'))
+    console.log(colors.red('creating ' + term + ' failed...'))
     if (err) {
       console.error(colors.red(err.message))
       throw err
@@ -50,7 +51,7 @@ const createBranch = async (opt) => {
     console.error(colors.red(res.statusText + ' (' + res.status + ')'))
     throw new Error(res.statusText + ' (' + res.status + ')')
   }
-  console.log(colors.green('creating branch "' + obj.name + '" (' + obj.id + ') successful'))
+  console.log(colors.green('creating ' + term + ' "' + obj.name + '" (' + obj.id + ') successful'))
   return obj
 }
 

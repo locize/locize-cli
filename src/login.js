@@ -11,7 +11,7 @@ import request from './request.js'
 // agent mark, so they act like a token made in the profile.
 export const CLIENT_ID = 'locize-cli'
 // what the commands need: read and write for download/sync/migrate, manage for versions, languages
-// and branches; never admin. The user's role caps it anyway.
+// and workspaces; never admin. The user's role caps it anyway.
 export const SCOPE = 'read write manage'
 const TIMEOUT_MS = 5 * 60 * 1000
 // the app that signs in; another one (our dev.locize.app) only through the hidden --oauth-endpoint

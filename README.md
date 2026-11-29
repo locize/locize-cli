@@ -33,7 +33,7 @@ iwr https://raw.githubusercontent.com/locize/locize-cli/master/install.ps1 -useb
 locize login
 ```
 
-Opens the browser; after you sign in and allow access, the cli keeps a personal access token in `~/.locize` and uses it whenever no api-key is given (as `--api-key`, in a project's own `.locize` file, which then only needs the project-id, or as `LOCIZE_API_KEY`). The token can read, write and manage (versions, languages, branches) in all your projects, as far as your role allows, and is valid for 90 days; after that the cli tells you to run `locize login` again.
+Opens the browser; after you sign in and allow access, the cli keeps a personal access token in `~/.locize` and uses it whenever no api-key is given (as `--api-key`, in a project's own `.locize` file, which then only needs the project-id, or as `LOCIZE_API_KEY`). The token can read, write and manage (versions, languages, workspaces) in all your projects, as far as your role allows, and is valid for 90 days; after that the cli tells you to run `locize login` again.
 
 - `locize logout` revokes it and removes it from `~/.locize`. Every login gets a token of its own (one per machine); each shows as "Locize CLI (OAuth)" under personal access tokens in your profile, where you can also revoke it.
 - Over SSH: `locize login --no-browser --port 53682`, with that port forwarded (`ssh -L 53682:127.0.0.1:53682 ...`).
@@ -385,31 +385,34 @@ locize format path/to/dictionary --format android
 ```
 
 
-## Working with branches
-### Create a new branch
+## Working with workspaces
+
+A workspace is what Locize called a branch until v3. The commands below call the API's workspace paths. `create-branch` (`cb`), `merge-branch` (`mb`), `delete-branch` (`db`) and `--branch` still work the same way and print the same lines, but are deprecated.
+
+### Create a new workspace
 
 ```sh
-locize create-branch featureXYZ --api-key my-api-key-d9de-4f55-9855-a9ef0ed44672 --project-id my-project-id-93e1-442a-ab35-24331fa294ba --ver latest
+locize create-workspace featureXYZ --api-key my-api-key-d9de-4f55-9855-a9ef0ed44672 --project-id my-project-id-93e1-442a-ab35-24331fa294ba --ver latest
 ```
 
-### Sync or Download that branch
+### Sync or Download that workspace
 
 ```sh
-locize sync --branch featureXYZ --api-key my-api-key-d9de-4f55-9855-a9ef0ed44672 --project-id my-project-id-93e1-442a-ab35-24331fa294ba
+locize sync --workspace featureXYZ --api-key my-api-key-d9de-4f55-9855-a9ef0ed44672 --project-id my-project-id-93e1-442a-ab35-24331fa294ba
 
-locize download --branch featureXYZ --api-key my-api-key-d9de-4f55-9855-a9ef0ed44672 --project-id my-project-id-93e1-442a-ab35-24331fa294ba
+locize download --workspace featureXYZ --api-key my-api-key-d9de-4f55-9855-a9ef0ed44672 --project-id my-project-id-93e1-442a-ab35-24331fa294ba
 ```
 
-### Merge that branch
+### Merge that workspace
 
 ```sh
-locize merge-branch featureXYZ --api-key my-api-key-d9de-4f55-9855-a9ef0ed44672 --project-id my-project-id-93e1-442a-ab35-24331fa294ba --delete true
+locize merge-workspace featureXYZ --api-key my-api-key-d9de-4f55-9855-a9ef0ed44672 --project-id my-project-id-93e1-442a-ab35-24331fa294ba --delete true
 ```
 
-### Delete an unmerged branch
+### Delete an unmerged workspace
 
 ```sh
-locize delete-branch featureXYZ --api-key my-api-key-d9de-4f55-9855-a9ef0ed44672 --project-id my-project-id-93e1-442a-ab35-24331fa294ba
+locize delete-workspace featureXYZ --api-key my-api-key-d9de-4f55-9855-a9ef0ed44672 --project-id my-project-id-93e1-442a-ab35-24331fa294ba
 ```
 
 

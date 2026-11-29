@@ -14,9 +14,9 @@ describe('createBranch (fetch-only mock)', () => {
   it('creates a new branch if not existing', async () => {
     global.fetch = createFetchSimulator([
       // getBranches returns no branches
-      jsonHandler('/branches/pid', []),
+      jsonHandler('/workspaces/pid', []),
       // createBranch creates new branch
-      jsonHandler('/branch/create/', { name: 'feature', id: '2' }, 200)
+      jsonHandler('/workspace/create/', { name: 'feature', id: '2' }, 200)
     ])
     const opt = { apiEndpoint: 'http://api', apiKey: 'key', projectId: 'pid', version: 'v1', branch: 'feature' }
     const result = await createBranch(opt)
@@ -26,7 +26,7 @@ describe('createBranch (fetch-only mock)', () => {
   it('returns existing branch if already present', async () => {
     global.fetch = createFetchSimulator([
       // getBranches returns existing branch
-      jsonHandler('/branches/pid', [{ name: 'main', id: '1' }])
+      jsonHandler('/workspaces/pid', [{ name: 'main', id: '1' }])
     ])
     const opt = { apiEndpoint: 'http://api', apiKey: 'key', projectId: 'pid', version: 'v1', branch: 'main' }
     const result = await createBranch(opt)

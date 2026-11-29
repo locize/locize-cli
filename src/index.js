@@ -15,18 +15,29 @@ import mergeBranch from './mergeBranch.js'
 import missing from './missing.js'
 import removeVersion from './removeVersion.js'
 
+// the workspace names run the same code as the branch names (deprecated); only the printed noun differs
+const asWorkspace = (fn) => (opt) => fn({ ...opt, branch: opt.workspace ?? opt.branch, term: 'workspace' })
+const createWorkspace = asWorkspace(createBranch)
+const deleteWorkspace = asWorkspace(deleteBranch)
+const getWorkspaces = asWorkspace(getBranches)
+const mergeWorkspace = asWorkspace(mergeBranch)
+
 export {
   add,
   copyVersion,
   createBranch,
+  createWorkspace,
   deleteBranch,
   deleteNamespace,
+  deleteWorkspace,
   download,
   format,
   get,
   getBranches,
   getJob,
+  getWorkspaces,
   mergeBranch,
+  mergeWorkspace,
   migrate,
   missing,
   publishVersion,

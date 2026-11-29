@@ -16,8 +16,8 @@ describe('deleteBranch (fetch-only mock)', () => {
 
   it('returns undefined on 404', async () => {
     global.fetch = createFetchSimulator([
-      jsonHandler('/branches/', [{ name: 'feature', id: '1' }]),
-      jsonHandler('/branch/1', {}, 404)
+      jsonHandler('/workspaces/', [{ name: 'feature', id: '1' }]),
+      jsonHandler('/workspace/1', {}, 404)
     ])
     const opt = { apiEndpoint: 'http://api', apiKey: 'key', branch: 'feature' }
     const result = await deleteBranchModule.default(opt)
@@ -26,8 +26,8 @@ describe('deleteBranch (fetch-only mock)', () => {
 
   it('throws on error status', async () => {
     global.fetch = createFetchSimulator([
-      jsonHandler('/branches/', [{ name: 'feature', id: '1' }]),
-      jsonHandler('/branch/1', {}, 500)
+      jsonHandler('/workspaces/', [{ name: 'feature', id: '1' }]),
+      jsonHandler('/workspace/1', {}, 500)
     ])
     const opt = { apiEndpoint: 'http://api', apiKey: 'key', branch: 'feature' }
     await expect(deleteBranchModule.default(opt)).rejects.toThrow('ERROR (500)')
@@ -36,8 +36,8 @@ describe('deleteBranch (fetch-only mock)', () => {
   it('returns undefined on success', async () => {
     let jobCallCount = 0
     global.fetch = createFetchSimulator([
-      jsonHandler('/branches/', [{ name: 'feature', id: '1' }]),
-      jsonHandler('/branch/1', { jobId: '123', deleted: true }),
+      jsonHandler('/workspaces/', [{ name: 'feature', id: '1' }]),
+      jsonHandler('/workspace/1', { jobId: '123', deleted: true }),
       {
         match: (url) => url.includes('/jobs/1/123'),
         response: async () => {
@@ -63,10 +63,10 @@ describe('deleteBranch (fetch-only mock)', () => {
       let branchCalls = 0
       global.fetch = createFetchSimulator([
         {
-          match: (url) => url.includes('/branches/'),
-          response: () => jsonHandler('/branches/', (++branchCalls === 1 || listedAfterDelete) ? [{ name: 'feature', id: '1' }] : []).response()
+          match: (url) => url.includes('/workspaces/'),
+          response: () => jsonHandler('/workspaces/', (++branchCalls === 1 || listedAfterDelete) ? [{ name: 'feature', id: '1' }] : []).response()
         },
-        jsonHandler('/branch/1', { jobId: '123' }),
+        jsonHandler('/workspace/1', { jobId: '123' }),
         jsonHandler('/jobs/1/123', status === 401 ? { message: 'Unauthorized' } : {}, status)
       ])
       return deleteBranchModule.default({ apiEndpoint: 'http://api', apiKey: 'key', projectId: 'p', branch: 'feature' })

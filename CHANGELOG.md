@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## Unreleased
+
+- Branches are workspaces now, as in Locize v3: new commands `create-workspace`,
+  `merge-workspace` and `delete-workspace`, the option `--workspace` (`--ws`)
+  for `download` and `sync`, and the exports `createWorkspace`,
+  `mergeWorkspace`, `deleteWorkspace` and `getWorkspaces`; `opt.workspace`
+  works in the workspace functions, `download` and `sync`. All of them call
+  the API's workspace paths.
+- `create-branch` (`cb`), `merge-branch` (`mb`), `delete-branch` (`db`),
+  `--branch` and the branch exports keep working and print the same lines as
+  before, but are deprecated. They call the workspace paths too.
+
 ## [12.11.1](https://github.com/locize/locize-cli/compare/v12.11.0...v12.11.1) - 2026-11-27
 
 - The export warning from 12.11.0 now compares the written output with the

@@ -1,8 +1,11 @@
 import colors from 'colors'
 import request from './request.js'
 
+// calls the workspace path (the branch path is deprecated); prints the noun of the command that called it,
+// as CI may parse the old "getting branches successful"
 const getBranches = async (opt) => {
-  const { res, obj, err } = await request(opt.apiEndpoint + '/branches/' + opt.projectId, {
+  const terms = opt.term === 'workspace' ? 'workspaces' : 'branches'
+  const { res, obj, err } = await request(opt.apiEndpoint + '/workspaces/' + opt.projectId, {
     method: 'get',
     headers: {
       Authorization: opt.apiKey
@@ -10,7 +13,7 @@ const getBranches = async (opt) => {
   })
 
   if (err || (obj && (obj.errorMessage || obj.message))) {
-    console.log(colors.red('getting branches failed...'))
+    console.log(colors.red('getting ' + terms + ' failed...'))
     if (err) {
       console.error(colors.red(err.message))
       throw err
@@ -28,7 +31,7 @@ const getBranches = async (opt) => {
     console.error(colors.red(res.statusText + ' (' + res.status + ')'))
     throw new Error(res.statusText + ' (' + res.status + ')')
   }
-  console.log(colors.green('getting branches successful'))
+  console.log(colors.green('getting ' + terms + ' successful'))
   return obj
 }
 
