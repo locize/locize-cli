@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
-## Unreleased
+## [12.12.1](https://github.com/locize/locize-cli/compare/v12.12.0...v12.12.1) - 2026-11-30
 
 - The `csv`, `xlsx`, `xliff` and `tmx` files that `download` and `sync` write
   carry the reference texts again. Since 12.0.0 the reference column of a `csv`
