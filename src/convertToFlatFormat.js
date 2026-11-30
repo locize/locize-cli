@@ -48,6 +48,35 @@ const readColumn = (rows, column) => rows.reduce((mem, entry) => {
   return mem
 }, {})
 
+// what the parser hands over for a <seg>: its text, or the parsed element when the segment carries inline elements
+// (its text as `_`, its attributes as `$`, each child element as an array)
+const isTmxSegment = (value) => {
+  if (typeof value === 'string') return true
+  if (!value || typeof value !== 'object') return false
+  const has = (name) => Object.prototype.hasOwnProperty.call(value, name)
+  return has('_') || has('$') || Object.keys(value).some((child) => Array.isArray(value[child]))
+}
+
+// the units of a tmx file, each a map of language to segment. The parser puts a unit with a `group` entry below its
+// group (resources[group][key]) and one without directly into the resources (resources[key]). A file holds one
+// namespace: the units of its first group and the units without a group. Where both have the same key, the later
+// one in the parser's order is read
+const tmxUnits = (resources) => {
+  const units = {}
+  let firstGroup
+  Object.keys(resources || {}).forEach((name) => {
+    const entry = resources[name]
+    if (!entry || typeof entry !== 'object') return
+    if (Object.keys(entry).some((l) => isTmxSegment(entry[l]))) {
+      units[name] = entry
+    } else if (firstGroup === undefined) {
+      firstGroup = name
+      Object.keys(entry).forEach((k) => { units[k] = entry[k] })
+    }
+  })
+  return units
+}
+
 const convertToFlatFormat = async (opt, data, lng) => {
   if (lng && typeof lng !== 'string') lng = undefined
   if (opt.format === 'json' || opt.format === 'nested' || opt.format === 'flat') {
@@ -230,24 +259,27 @@ const convertToFlatFormat = async (opt, data, lng) => {
   }
   if (opt.format === 'tmx') {
     const jsonData = await tmexchange.tmx2js(data.toString())
-    const tmxJsRes = jsonData.resources[Object.keys(jsonData.resources)[0]]
+    const units = tmxUnits(jsonData.resources)
     // a unit holds a segment per language: the file's own (lng) is the one to read, as for csv and xlsx. Units of
     // which none has that segment stop the run, as a missing column does
     const segment = lng || opt.referenceLanguage
-    const res = {}
-    if (tmxJsRes) {
-      const keys = Object.keys(tmxJsRes)
-      const languages = keys.reduce((mem, k) => {
-        Object.keys(tmxJsRes[k] || {}).forEach((l) => { if (mem.indexOf(l) < 0) mem.push(l) })
-        return mem
-      }, [])
-      if (keys.length > 0 && languages.indexOf(segment) < 0) {
-        throw new Error(`The file has no "${segment}" segments (its languages: ${listed(languages)}).`)
-      }
-      keys.forEach((k) => {
-        res[k] = tmxJsRes[k][segment]
-      })
+    const keys = Object.keys(units)
+    const languages = keys.reduce((mem, k) => {
+      Object.keys(units[k] || {}).forEach((l) => { if (mem.indexOf(l) < 0) mem.push(l) })
+      return mem
+    }, [])
+    if (keys.length > 0 && languages.indexOf(segment) < 0) {
+      throw new Error(`The file has no "${segment}" segments (its languages: ${listed(languages)}).`)
     }
+    const res = {}
+    keys.forEach((k) => {
+      const text = (units[k] || {})[segment]
+      // sent as it is, the parsed element would become the text of the key
+      if (text && typeof text === 'object') {
+        throw new Error(`The "${segment}" segment of the unit "${k}" has inline elements; only plain text is read.`)
+      }
+      res[k] = text
+    })
     return res
   }
   if (opt.format === 'laravel') {

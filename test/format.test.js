@@ -130,6 +130,24 @@ describe('format', () => {
     }
   })
 
+  it('reads a tmx file whose units have no group entry and writes it with one', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'locize-format-'))
+    fs.mkdirSync(path.join(dir, 'en'))
+    const file = path.join(dir, 'en', 'common.tmx')
+    try {
+      fs.writeFileSync(file, '<tmx version="1.4b"><header creationtool="other" adminlang="en" datatype="PlainText" segtype="sentence" o-tmf="unknown" srclang="en"/>' +
+        '<body><tu tuid="welcome"><tuv xml:lang="en"><seg>Welcome</seg></tuv></tu></body></tmx>')
+      await expect(format({ format: 'tmx', referenceLanguage: 'en', fileOrDirectory: dir })).resolves.toBeUndefined()
+      const written = fs.readFileSync(file, 'utf8')
+      expect(written).toContain('<tu tuid="welcome">')
+      expect(written).toContain('<prop type="group">common</prop>')
+      expect(written).toContain('<seg>Welcome</seg>')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('skips the diff for an already formatted file', async () => {
     const logs = []
     vi.spyOn(console, 'log').mockImplementation((...args) => logs.push(args.join(' ')))

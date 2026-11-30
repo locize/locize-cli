@@ -123,6 +123,67 @@ describe('convertToFlatFormat', () => {
     expect(await convertToFlatFormat(tmxOpt, tmx)).toEqual({ title: 'Hello' })
   })
 
+  describe('tmx units without a group entry, as other tools write them', () => {
+    const tmxOpt = { format: 'tmx', referenceLanguage: 'en' }
+    const header = '<header creationtool="other" adminlang="en" datatype="PlainText" segtype="sentence" o-tmf="unknown" srclang="en"/>'
+    const tu = (attributes, group, segments) => `<tu${attributes}>${group ? `<prop type="group">${group}</prop>` : ''}${
+      Object.keys(segments).map((l) => `<tuv xml:lang="${l}"><seg>${segments[l]}</seg></tuv>`).join('')}</tu>`
+    const tmx = (...units) => Buffer.from(`<tmx version="1.4b">${header}<body>${units.join('')}</body></tmx>`)
+
+    it('are read by their tuid', async () => {
+      const file = tmx(tu(' tuid="welcome"', null, { en: 'Welcome', de: 'Willkommen' }), tu(' tuid="bye"', null, { en: 'Goodbye', de: 'Tschüss' }))
+      expect(await convertToFlatFormat(tmxOpt, file, 'en')).toEqual({ welcome: 'Welcome', bye: 'Goodbye' })
+      expect(await convertToFlatFormat(tmxOpt, file, 'de')).toEqual({ welcome: 'Willkommen', bye: 'Tschüss' })
+      expect(await convertToFlatFormat(tmxOpt, file)).toEqual({ welcome: 'Welcome', bye: 'Goodbye' })
+    })
+
+    it('are read by their source text when they have no tuid', async () => {
+      const file = tmx(tu('', null, { en: 'Welcome', de: 'Willkommen' }))
+      expect(await convertToFlatFormat(tmxOpt, file, 'de')).toEqual({ Welcome: 'Willkommen' })
+    })
+
+    it('are read next to the units of the first group', async () => {
+      const file = tmx(tu(' tuid="welcome"', 'common', { en: 'Welcome' }), tu(' tuid="bye"', null, { en: 'Goodbye' }), tu(' tuid="other"', 'second', { en: 'Other' }))
+      expect(await convertToFlatFormat(tmxOpt, file, 'en')).toEqual({ welcome: 'Welcome', bye: 'Goodbye' })
+    })
+
+    it('are rejected with the languages they have when none has a segment of the file\'s language', async () => {
+      const file = tmx(tu(' tuid="welcome"', null, { en: 'Welcome', fr: 'Bienvenue' }))
+      await expect(convertToFlatFormat(tmxOpt, file, 'de')).rejects.toThrow('The file has no "de" segments (its languages: "en", "fr").')
+    })
+
+    // the parser hands over a segment with inline elements as an object, not as its text
+    it('stay units when their segments carry inline elements, and the units of a group after them are read', async () => {
+      const file = tmx(
+        tu(' tuid="marked"', null, { en: 'Plain', de: 'Mit <ph x="1"/> Platzhalter' }),
+        tu(' tuid="allMarked"', null, { fr: '<bpt i="1"/>Gras<ept i="1"/>', de: 'Fett <ph x="2"/>' }),
+        tu(' tuid="welcome"', 'common', { en: 'Welcome', de: 'Willkommen' })
+      )
+      expect(await convertToFlatFormat(tmxOpt, file, 'en')).toEqual({ marked: 'Plain', allMarked: undefined, welcome: 'Welcome' })
+    })
+  })
+
+  // tmexchange 2.0.7: unit ids and group names from the file never reach the built-ins
+  it('reads a tmx unit named constructor and leaves out one named __proto__, writing nothing onto the built-ins', async () => {
+    const header = '<header creationtool="other" adminlang="en" datatype="PlainText" segtype="sentence" o-tmf="unknown" srclang="en"/>'
+    const unit = (tuid, group) => `<tu tuid="${tuid}"><prop type="group">${group}</prop><tuv xml:lang="en"><seg>${tuid} en</seg></tuv><tuv xml:lang="de"><seg>${tuid} de</seg></tuv></tu>`
+    const file = Buffer.from(`<tmx version="1.4b">${header}<body>${unit('__proto__', 'common')}${unit('constructor', 'common')}${unit('title', 'common')}</body></tmx>`)
+    expect(await convertToFlatFormat({ format: 'tmx', referenceLanguage: 'en' }, file, 'de')).toEqual({ constructor: 'constructor de', title: 'title de' })
+    expect([({}).en, ({}).de, Object.en, Object.de]).toEqual([undefined, undefined, undefined, undefined])
+  })
+
+  // sent as it is, the object the parser hands over would become the text of the key
+  it('rejects a tmx segment with inline elements in the language it reads, with or without a group entry', async () => {
+    const tmxOpt = { format: 'tmx', referenceLanguage: 'en' }
+    const header = '<header creationtool="other" adminlang="en" datatype="PlainText" segtype="sentence" o-tmf="unknown" srclang="en"/>'
+    const unit = (group) => `<tu tuid="marked">${group}<tuv xml:lang="en"><seg>Plain</seg></tuv><tuv xml:lang="de"><seg>Mit <ph x="1"/> Platzhalter</seg></tuv></tu>`
+    for (const group of ['', '<prop type="group">common</prop>']) {
+      const file = Buffer.from(`<tmx version="1.4b">${header}<body>${unit(group)}</body></tmx>`)
+      expect(await convertToFlatFormat(tmxOpt, file, 'en')).toEqual({ marked: 'Plain' })
+      await expect(convertToFlatFormat(tmxOpt, file, 'de')).rejects.toThrow('The "de" segment of the unit "marked" has inline elements; only plain text is read.')
+    }
+  })
+
   // read as a namespace without texts, sync would remove every key of it
   it('rejects a tmx file that has units but none with a segment of its language', async () => {
     const tmxOpt = { format: 'tmx', referenceLanguage: 'en' }

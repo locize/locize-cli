@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## Unreleased
+
+- A `tmx` file whose units have no `group` entry, as other tools write it, is
+  read: its units belong to the file's namespace, next to the units of the
+  first group. 12.12.1 refused such a file and named the characters of a text
+  as its languages; earlier versions found no texts in it.
+- A `tmx` segment with inline elements (`<ph>`, `<bpt>`, ...) in the language
+  of its file stops the run and names the unit: only plain text is read.
+  Before, the parsed element was taken as the text of the key.
+- `tmexchange` 2.0.7: a `tmx` unit or group named `__proto__` no longer writes
+  onto `Object.prototype` (it is left out), and one named `constructor` or
+  `toString` is read as a key instead of writing onto `Object`.
+
 ## [12.12.1](https://github.com/locize/locize-cli/compare/v12.12.0...v12.12.1) - 2026-11-30
 
 - The `csv`, `xlsx`, `xliff` and `tmx` files that `download` and `sync` write
