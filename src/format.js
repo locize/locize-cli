@@ -51,7 +51,7 @@ async function convertAllFilesToFlatFormat (opt, files) {
     }
     let content
     try {
-      content = await convertToFlatFormat(opt, file.original)
+      content = await convertToFlatFormat(opt, file.original, file.language)
     } catch (err) {
       err.message = 'Invalid content for "' + opt.format + '" format!\n' + (err.message || '') + '\n' + file.path
       throw err
@@ -122,7 +122,7 @@ async function processFiles (opt, filePaths) {
     if (!foundOrgFile) {
       throw new Error(`No file found for language "${lng}" and namespace "${ns}" locally!`)
     }
-    return { content: foundOrgFile.content, mtime: foundOrgFile.mtime }
+    return { result: foundOrgFile.content, lastModified: foundOrgFile.mtime }
   }
   files.forEach((f) => {
     if (f.content) {

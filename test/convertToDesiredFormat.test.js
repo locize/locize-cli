@@ -1,9 +1,9 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import yaml from 'yaml'
 import colors from 'colors'
+import xlsx from '../src/vendor/xlsx/xlsx.mjs'
 import convertToDesiredFormat from '../src/convertToDesiredFormat.js'
-
-// Only test a simple JSON conversion, no fetch or fs needed
+import { createFetchSimulator, jsonHandler } from './helpers/fetchSimulator.js'
 
 describe('convertToDesiredFormat', () => {
   it('converts flat JSON to pretty JSON string', async () => {
@@ -175,26 +175,169 @@ describe('convertToDesiredFormat', () => {
     const opt = {
       format: 'xliff12',
       referenceLanguage: 'en',
-      getNamespace: async () => ({ welcome: 'Welcome (<x id="INTERPOLATION" equiv-text="{{ count }}"/>)' })
+      getNamespace: async () => ({ result: { welcome: 'Welcome (<x id="INTERPOLATION" equiv-text="{{ count }}"/>)' } })
     }
     const data = { welcome: 'Willkommen (<x id="INTERPOLATION" equiv-text="{{ count }}"/>)' }
     const result = await convertToDesiredFormat(opt, 'ng2.template', 'de', data)
-    expect(result).toContain('<x id="INTERPOLATION" equiv-text="{{ count }}"/>')
+    expect(result).toContain('<source>Welcome (')
+    expect(result).toContain('<target>Willkommen (')
+    expect(result.match(/<x id="INTERPOLATION" equiv-text="{{ count }}"\/>/g)).toHaveLength(2)
     expect(result).not.toContain('&lt;x')
   })
 
   it('exports xliff 2.1 and 2.2 with the matching version attribute', async () => {
     const opt = {
       referenceLanguage: 'en',
-      getNamespace: async () => ({ welcome: 'Welcome' })
+      getNamespace: async () => ({ result: { welcome: 'Welcome' } })
     }
     const data = { welcome: 'Willkommen' }
     const res21 = await convertToDesiredFormat({ ...opt, format: 'xliff21' }, 'ns', 'de', data)
     expect(res21).toContain('version="2.1"')
+    expect(res21).toContain('<source>Welcome</source>')
     const res22 = await convertToDesiredFormat({ ...opt, format: 'xlf22' }, 'ns', 'de', data)
     expect(res22).toContain('version="2.2"')
     const res20 = await convertToDesiredFormat({ ...opt, format: 'xliff2' }, 'ns', 'de', data)
     expect(res20).toContain('version="2.0"')
+  })
+
+  // download and sync set no opt.getNamespace: the reference texts then come from getRemoteNamespace, which answers
+  // { result, lastModified }, not the bare key/value map
+  describe('reference texts pulled by getRemoteNamespace', () => {
+    let origFetch
+    beforeEach(() => {
+      origFetch = global.fetch
+      global.fetch = createFetchSimulator([jsonHandler('/pid/v1/en/common', { welcome: 'Welcome', nested: { bye: 'Goodbye' } })])
+    })
+    afterEach(() => {
+      global.fetch = origFetch
+    })
+
+    const remoteOpt = (format, more) => ({ apiEndpoint: 'http://api', projectId: 'pid', version: 'v1', referenceLanguage: 'en', format, ...more })
+    const data = { welcome: 'Willkommen', 'nested.bye': 'Tschüss' }
+
+    it.each([['published', {}], ['unpublished', { unpublished: true, apiKey: 'key' }]])('fills the reference column of a csv export (%s)', async (name, more) => {
+      const result = await convertToDesiredFormat(remoteOpt('csv', more), 'common', 'de', data)
+      expect(result).toBe('\ufeff"key","en","de"\n"welcome","Welcome","Willkommen"\n"nested.bye","Goodbye","Tschüss"')
+    })
+
+    it('fills the reference column of an xlsx export', async () => {
+      const buf = await convertToDesiredFormat(remoteOpt('xlsx'), 'common', 'de', data)
+      const wb = xlsx.read(buf, { type: 'buffer' })
+      expect(xlsx.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]])).toEqual([
+        { key: 'welcome', en: 'Welcome', de: 'Willkommen' },
+        { key: 'nested.bye', en: 'Goodbye', de: 'Tschüss' }
+      ])
+    })
+
+    it.each(['xliff12', 'xliff2'])('writes the reference texts as the source of an %s export', async (format) => {
+      const result = await convertToDesiredFormat(remoteOpt(format), 'common', 'de', data)
+      expect(result).toContain('<source>Welcome</source>')
+      expect(result).toContain('<source>Goodbye</source>')
+      expect(result).toContain('<target>Tschüss</target>')
+    })
+
+    it('keeps the units of a tmx export', async () => {
+      const result = await convertToDesiredFormat(remoteOpt('tmx'), 'common', 'de', data)
+      expect(result).toContain('<seg>Welcome</seg>')
+      expect(result).toContain('<seg>Willkommen</seg>')
+      expect(result).toContain('<seg>Goodbye</seg>')
+      expect(result).toContain('<seg>Tschüss</seg>')
+    })
+  })
+
+  // a key named like a built-in object property has no reference text unless the reference really has that key
+  describe('keys named like built-in object properties', () => {
+    const data = { constructor: 'Konstruktor', toString: 'Als Text', title: 'Titel' }
+    const builtinOpt = (format, ref) => ({ format, referenceLanguage: 'en', getNamespace: async () => ({ result: ref }) })
+
+    it('get an empty reference cell in csv and xlsx when the reference lacks them', async () => {
+      const csvText = await convertToDesiredFormat(builtinOpt('csv', { title: 'Title' }), 'common', 'de', data)
+      expect(csvText).toBe('\ufeff"key","en","de"\n"constructor","","Konstruktor"\n"toString","","Als Text"\n"title","Title","Titel"')
+      const wb = xlsx.read(await convertToDesiredFormat(builtinOpt('xlsx', { title: 'Title' }), 'common', 'de', data), { type: 'buffer' })
+      expect(xlsx.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]])).toEqual([
+        { key: 'constructor', en: '', de: 'Konstruktor' },
+        { key: 'toString', en: '', de: 'Als Text' },
+        { key: 'title', en: 'Title', de: 'Titel' }
+      ])
+    })
+
+    it('are left out of a tmx export when the reference lacks them, as any key without a reference text', async () => {
+      const result = await convertToDesiredFormat(builtinOpt('tmx', { title: 'Title' }), 'common', 'de', data)
+      expect(result).toContain('<seg>Titel</seg>')
+      expect(result).not.toContain('Konstruktor')
+    })
+
+    it.each(['xliff12', 'xliff2'])('get no source or target from the built-ins in an %s export', async (format) => {
+      const missingInReference = await convertToDesiredFormat(builtinOpt(format, { title: 'Title' }), 'common', 'de', data)
+      expect(missingInReference).toContain('<target>Konstruktor</target>')
+      // a built-in taken for the text leaves an element with a line break and nothing else in it
+      expect(missingInReference).not.toMatch(/<(source|target)>\s*\n/)
+      const missingInTarget = await convertToDesiredFormat(builtinOpt(format, { constructor: 'Constructor', toString: 'As text', title: 'Title' }), 'common', 'de', { title: 'Titel' })
+      expect(missingInTarget).toContain('<source>Constructor</source>')
+      expect(missingInTarget).not.toMatch(/<(source|target)>\s*\n/)
+    })
+
+    it('keep their reference text when the reference has them', async () => {
+      const ref = { constructor: 'Constructor', toString: 'As text', title: 'Title' }
+      expect(await convertToDesiredFormat(builtinOpt('csv', ref), 'common', 'de', data))
+        .toBe('\ufeff"key","en","de"\n"constructor","Constructor","Konstruktor"\n"toString","As text","Als Text"\n"title","Title","Titel"')
+      const tmx = await convertToDesiredFormat(builtinOpt('tmx', ref), 'common', 'de', data)
+      expect(tmx).toContain('<seg>Constructor</seg>')
+      expect(tmx).toContain('<seg>Konstruktor</seg>')
+    })
+  })
+
+  // --overridden-only pulls a language's own overrides: the reference text of such a key is wanted whether the
+  // reference language overrides that key or not
+  describe('reference texts with overriddenOnly', () => {
+    let origFetch
+    beforeEach(() => {
+      origFetch = global.fetch
+      global.fetch = createFetchSimulator([jsonHandler('/pull/pid/v1/en/common', {
+        both: { value: 'Both', overrides: 'Both of the parent' },
+        referenceOnly: { value: 'Reference only', overrides: 'NOT_EXISTING_ON_PARENT' },
+        targetOnly: { value: 'Target only' },
+        neither: { value: 'Neither' },
+        nav: { home: { value: 'Home' }, back: { value: 'Back' } }
+      })])
+    })
+    afterEach(() => {
+      global.fetch = origFetch
+    })
+
+    const overriddenOpt = (format) => ({ apiEndpoint: 'http://api', apiKey: 'key', projectId: 'pid', version: 'v1', referenceLanguage: 'en', unpublished: true, overriddenOnly: true, format })
+    const data = { both: 'Beide', targetOnly: 'Nur Ziel', 'nav.home': 'Start' }
+
+    it('fills the reference column of csv and xlsx for a key only the language overrides', async () => {
+      expect(await convertToDesiredFormat(overriddenOpt('csv'), 'common', 'de', data))
+        .toBe('\ufeff"key","en","de"\n"both","Both","Beide"\n"targetOnly","Target only","Nur Ziel"\n"nav.home","Home","Start"')
+      const wb = xlsx.read(await convertToDesiredFormat(overriddenOpt('xlsx'), 'common', 'de', data), { type: 'buffer' })
+      expect(xlsx.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]])).toEqual([
+        { key: 'both', en: 'Both', de: 'Beide' },
+        { key: 'targetOnly', en: 'Target only', de: 'Nur Ziel' },
+        { key: 'nav.home', en: 'Home', de: 'Start' }
+      ])
+    })
+
+    it('keeps the tmx unit of a key only the language overrides', async () => {
+      const result = await convertToDesiredFormat(overriddenOpt('tmx'), 'common', 'de', data)
+      expect(result).toContain('<seg>Target only</seg>')
+      expect(result).toContain('<seg>Nur Ziel</seg>')
+      expect(result).toContain('<seg>Home</seg>')
+      expect(result).not.toContain('Neither')
+      expect(result).not.toContain('Reference only')
+      expect(result).not.toContain('Back')
+    })
+
+    it('writes the source of a key only the language overrides into xliff, next to the keys the reference overrides', async () => {
+      const result = await convertToDesiredFormat(overriddenOpt('xliff2'), 'common', 'de', data)
+      expect(result).toContain('<source>Target only</source>')
+      expect(result).toContain('<target>Nur Ziel</target>')
+      expect(result).toContain('<source>Reference only</source>')
+      expect(result).toContain('<source>Home</source>')
+      expect(result).not.toContain('Neither')
+      expect(result).not.toContain('Back')
+    })
   })
 
   it('leaves empty values out of a fluent export', async () => {

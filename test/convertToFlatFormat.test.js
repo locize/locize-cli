@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import convertToFlatFormat from '../src/convertToFlatFormat.js'
+import convertToDesiredFormat from '../src/convertToDesiredFormat.js'
+import tmexchange from 'tmexchange'
+import xlsx from '../src/vendor/xlsx/xlsx.mjs'
 
 const jsonOpt = { format: 'json' }
 
@@ -13,6 +16,120 @@ describe('convertToFlatFormat', () => {
   it('should throw on invalid JSON', async () => {
     const data = Buffer.from('not json')
     await expect(convertToFlatFormat(jsonOpt, data)).rejects.toThrow()
+  })
+
+  describe('csv', () => {
+    const csvOpt = { format: 'csv', referenceLanguage: 'en' }
+
+    it('reads the reference column of a csv file', async () => {
+      const text = '"key","en","de"\n"title","Hello","Hallo"\n"nested.bye","Goodbye","Tschüss"\n'
+      expect(await convertToFlatFormat(csvOpt, Buffer.from(text))).toEqual({ title: 'Hello', 'nested.bye': 'Goodbye' })
+    })
+
+    it('reads a file with a byte order mark, CRLF line ends, quotes and a line break in a value', async () => {
+      const text = '\ufeff"key","en"\r\n"title","Say ""hello"", world"\r\n"text","first line\nsecond line"\r\n"empty",""\r\n'
+      expect(await convertToFlatFormat(csvOpt, Buffer.from(text))).toEqual({
+        title: 'Say "hello", world',
+        text: 'first line\nsecond line',
+        empty: ''
+      })
+    })
+
+    it('reads the column of the file\'s own language, and the reference column when the language is not known', async () => {
+      const text = '"key","en","de"\n"title","Hello","Hallo"\n'
+      expect(await convertToFlatFormat(csvOpt, Buffer.from(text), 'de')).toEqual({ title: 'Hallo' })
+      expect(await convertToFlatFormat(csvOpt, Buffer.from(text), 'en')).toEqual({ title: 'Hello' })
+      expect(await convertToFlatFormat(csvOpt, Buffer.from(text))).toEqual({ title: 'Hello' })
+    })
+
+    // 12.0.0 to 12.12.0 wrote the reference column empty
+    it('reads the translation next to an empty reference column', async () => {
+      const text = '\ufeff"key","en","de"\n"title","","Hallo"\n'
+      expect(await convertToFlatFormat(csvOpt, Buffer.from(text), 'de')).toEqual({ title: 'Hallo' })
+    })
+
+    // read as an empty namespace, sync would remove every key of it
+    it('rejects a file without the key column or without the column of its language', async () => {
+      await expect(convertToFlatFormat(csvOpt, Buffer.from('key;en\ntitle;Hello\n'), 'en')).rejects.toThrow('The file has no "key" column (its columns: "key;en").')
+      await expect(convertToFlatFormat(csvOpt, Buffer.from('"key","en"\n"title","Hello"\n'), 'de')).rejects.toThrow('The file has no "de" column (its columns: "key", "en").')
+      await expect(convertToFlatFormat(csvOpt, Buffer.from('"key","de"\n"title","Hallo"\n'))).rejects.toThrow('The file has no "en" column (its columns: "key", "de").')
+    })
+
+    // an empty namespace leaves the export without a header
+    it('reads an empty file and a file with its header only as an empty namespace', async () => {
+      expect(await convertToFlatFormat(csvOpt, Buffer.from(''), 'de')).toEqual({})
+      expect(await convertToFlatFormat(csvOpt, Buffer.from(await convertToDesiredFormat({ ...csvOpt, getNamespace: async () => ({ result: {} }) }, 'common', 'de', {})), 'de')).toEqual({})
+      expect(await convertToFlatFormat(csvOpt, Buffer.from('"key","en","de"\n'), 'de')).toEqual({})
+    })
+
+    it('leaves out a row without a key', async () => {
+      expect(await convertToFlatFormat(csvOpt, Buffer.from('"key","en"\n"","No key"\n"title","Hello"\n'))).toEqual({ title: 'Hello' })
+    })
+
+    it('rejects a file whose rows do not match its header', async () => {
+      await expect(convertToFlatFormat(csvOpt, Buffer.from('"key","en"\n"title","Hello","one too many"\n'))).rejects.toThrow(/column header mismatch/)
+    })
+
+    it('reads back what the csv export writes', async () => {
+      const data = { title: 'Hello', 'nested.bye': 'Good, "bye"\nfor now' }
+      const exported = await convertToDesiredFormat({ ...csvOpt, getNamespace: async () => ({ result: data }) }, 'common', 'en', data)
+      expect(await convertToFlatFormat(csvOpt, Buffer.from(exported))).toEqual(data)
+      const german = { title: 'Hallo', 'nested.bye': 'Tschüss' }
+      const exportedGerman = await convertToDesiredFormat({ ...csvOpt, getNamespace: async () => ({ result: data }) }, 'common', 'de', german)
+      expect(await convertToFlatFormat(csvOpt, Buffer.from(exportedGerman), 'de')).toEqual(german)
+    })
+  })
+
+  describe('xlsx', () => {
+    const xlsxOpt = { format: 'xlsx', referenceLanguage: 'en' }
+    const workbook = (rows) => {
+      const wb = xlsx.utils.book_new()
+      xlsx.utils.book_append_sheet(wb, xlsx.utils.json_to_sheet(rows), 'common')
+      return xlsx.write(wb, { type: 'buffer' })
+    }
+
+    it('reads the column of the file\'s own language, and the reference column when the language is not known', async () => {
+      const buf = workbook([{ key: 'title', en: 'Hello', de: 'Hallo' }, { key: 'bye', en: '', de: 'Tschüss' }])
+      expect(await convertToFlatFormat(xlsxOpt, buf, 'de')).toEqual({ title: 'Hallo', bye: 'Tschüss' })
+      expect(await convertToFlatFormat(xlsxOpt, buf, 'en')).toEqual({ title: 'Hello', bye: '' })
+      expect(await convertToFlatFormat(xlsxOpt, buf)).toEqual({ title: 'Hello', bye: '' })
+    })
+
+    it('rejects a workbook without the key column or without the column of its language', async () => {
+      await expect(convertToFlatFormat(xlsxOpt, workbook([{ id: 'title', en: 'Hello' }]), 'en')).rejects.toThrow('The file has no "key" column (its columns: "id", "en").')
+      await expect(convertToFlatFormat(xlsxOpt, workbook([{ key: 'title', en: 'Hello' }]), 'de')).rejects.toThrow('The file has no "de" column (its columns: "key", "en").')
+    })
+
+    it('reads an empty sheet as an empty namespace', async () => {
+      expect(await convertToFlatFormat(xlsxOpt, workbook([]), 'de')).toEqual({})
+    })
+
+    it('rejects a sheet whose first row is not the header', async () => {
+      const wb = xlsx.utils.book_new()
+      xlsx.utils.book_append_sheet(wb, xlsx.utils.aoa_to_sheet([[], ['key', 'en', 'de'], ['title', 'Hello', 'Hallo']]), 'common')
+      await expect(convertToFlatFormat(xlsxOpt, xlsx.write(wb, { type: 'buffer' }), 'de')).rejects.toThrow('The file has no "key" column')
+    })
+
+    it('reads a cell typed as a number as its text', async () => {
+      expect(await convertToFlatFormat(xlsxOpt, workbook([{ key: 'answer', en: 'forty-two', de: 42 }]), 'de')).toEqual({ answer: '42' })
+    })
+  })
+
+  it('reads the segments of the file\'s own language from a tmx file', async () => {
+    const tmxOpt = { format: 'tmx', referenceLanguage: 'en' }
+    const tmx = Buffer.from(await tmexchange.js2tmx({ resources: { common: { title: { en: 'Hello', de: 'Hallo' } } }, sourceLanguage: 'en' }))
+    expect(await convertToFlatFormat(tmxOpt, tmx, 'de')).toEqual({ title: 'Hallo' })
+    expect(await convertToFlatFormat(tmxOpt, tmx, 'en')).toEqual({ title: 'Hello' })
+    expect(await convertToFlatFormat(tmxOpt, tmx)).toEqual({ title: 'Hello' })
+  })
+
+  // read as a namespace without texts, sync would remove every key of it
+  it('rejects a tmx file that has units but none with a segment of its language', async () => {
+    const tmxOpt = { format: 'tmx', referenceLanguage: 'en' }
+    const tmx = Buffer.from(await tmexchange.js2tmx({ resources: { common: { title: { en: 'Hello', 'de-DE': 'Hallo' } } }, sourceLanguage: 'en' }))
+    await expect(convertToFlatFormat(tmxOpt, tmx, 'de')).rejects.toThrow('The file has no "de" segments (its languages: "en", "de-DE").')
+    const empty = Buffer.from(await tmexchange.js2tmx({ resources: { common: {} }, sourceLanguage: 'en' }))
+    expect(await convertToFlatFormat(tmxOpt, empty, 'de')).toEqual({})
   })
 
   it('should flatten xliff 1.2 inline elements (Angular) to token strings', async () => {

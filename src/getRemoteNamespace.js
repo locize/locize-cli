@@ -51,15 +51,15 @@ const pullNamespacePaged = async (opt, lng, ns, next = '', retry = 0) => {
 
   let resultObj = obj
   if (opt.overriddenOnly && obj) {
+    // a raw answer comes nested unless one of its keys forbids it: the marks are on the leaves
+    const flat = onlyKeysFlat(obj)
     const newObj = {}
-    Object.keys(obj).forEach((k) => {
-      if (obj[k].overrides !== undefined) {
-        if (opt.raw) {
-          newObj[k] = obj[k]
-        } else {
-          newObj[k] = obj[k].value
-        }
-      }
+    Object.keys(flat).forEach((k) => {
+      const item = flat[k]
+      const overridden = !!item && item.overrides !== undefined
+      // opt.alsoKeys: keys an export wants the reference text of, whether this language overrides them or not
+      if (!overridden && !(opt.alsoKeys && opt.alsoKeys.has(k))) return
+      newObj[k] = (opt.raw || !item || typeof item !== 'object') ? item : item.value
     })
     resultObj = newObj
   }

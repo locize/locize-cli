@@ -24,6 +24,30 @@ const withNeedsReviewKeys = ({ resources, fuzzy }) => {
   return flat
 }
 
+// csv and xlsx hold a `key` column and a column per language: the reference language's and, next to it, the file's
+// own. The texts of a file are in the column of its own language (lng), without lng in the reference column. A header
+// without these columns stops the run: read as an empty namespace, sync would remove every key of it. No header and
+// no row is an empty namespace, as the export writes it
+const listed = (names) => names.map((name) => `"${name}"`).join(', ')
+const columnToRead = (opt, lng, headers = [], rows) => {
+  const column = lng || opt.referenceLanguage
+  if (headers.length === 0 && rows.length === 0) return column
+  ;['key', column].forEach((name) => {
+    if (headers.indexOf(name) > -1) return
+    throw new Error(`The file has no "${name}" column (its columns: ${listed(headers)}).`)
+  })
+  return column
+}
+
+// a cell typed as a number in a spreadsheet is a text like any other
+const readColumn = (rows, column) => rows.reduce((mem, entry) => {
+  const value = entry[column]
+  if (entry.key && (typeof value === 'string' || typeof value === 'number')) {
+    mem[entry.key] = String(value)
+  }
+  return mem
+}, {})
+
 const convertToFlatFormat = async (opt, data, lng) => {
   if (lng && typeof lng !== 'string') lng = undefined
   if (opt.format === 'json' || opt.format === 'nested' || opt.format === 'flat') {
@@ -51,25 +75,23 @@ const convertToFlatFormat = async (opt, data, lng) => {
   if (opt.format === 'csv') {
     // CRLF => LF
     const text = data.toString().replace(/\r\n/g, '\n')
-    const rows = await csv.parseString(text, { headers: true, ignoreEmpty: true }).promise()
-    const result = rows.reduce((mem, entry) => {
-      if (entry.key && typeof entry[opt.referenceLanguage] === 'string') {
-        mem[entry.key] = entry[opt.referenceLanguage]
-      }
-      return mem
-    }, {})
-    return result
+    // the parser is a stream: collect its header and its rows
+    const { headers, rows } = await new Promise((resolve, reject) => {
+      const parsed = { rows: [] }
+      csv.parseString(text, { headers: true, ignoreEmpty: true })
+        .on('error', reject)
+        .on('headers', (names) => { parsed.headers = names })
+        .on('data', (row) => parsed.rows.push(row))
+        .on('end', () => resolve(parsed))
+    })
+    return readColumn(rows, columnToRead(opt, lng, headers, rows))
   }
   if (opt.format === 'xlsx') {
     const wb = xlsx.read(data, { type: 'buffer' })
-    const jsonData = xlsx.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]])
-    const result = jsonData.reduce((mem, entry) => {
-      if (entry.key && typeof entry[opt.referenceLanguage] === 'string') {
-        mem[entry.key] = entry[opt.referenceLanguage]
-      }
-      return mem
-    }, {})
-    return result
+    const sheet = wb.Sheets[wb.SheetNames[0]]
+    const rows = xlsx.utils.sheet_to_json(sheet)
+    const headers = (xlsx.utils.sheet_to_json(sheet, { header: 1 })[0] || []).map(String)
+    return readColumn(rows, columnToRead(opt, lng, headers, rows))
   }
   if (
     opt.format === 'yaml' ||
@@ -209,10 +231,21 @@ const convertToFlatFormat = async (opt, data, lng) => {
   if (opt.format === 'tmx') {
     const jsonData = await tmexchange.tmx2js(data.toString())
     const tmxJsRes = jsonData.resources[Object.keys(jsonData.resources)[0]]
+    // a unit holds a segment per language: the file's own (lng) is the one to read, as for csv and xlsx. Units of
+    // which none has that segment stop the run, as a missing column does
+    const segment = lng || opt.referenceLanguage
     const res = {}
     if (tmxJsRes) {
-      Object.keys(tmxJsRes).forEach((k) => {
-        res[k] = tmxJsRes[k][opt.referenceLanguage]
+      const keys = Object.keys(tmxJsRes)
+      const languages = keys.reduce((mem, k) => {
+        Object.keys(tmxJsRes[k] || {}).forEach((l) => { if (mem.indexOf(l) < 0) mem.push(l) })
+        return mem
+      }, [])
+      if (keys.length > 0 && languages.indexOf(segment) < 0) {
+        throw new Error(`The file has no "${segment}" segments (its languages: ${listed(languages)}).`)
+      }
+      keys.forEach((k) => {
+        res[k] = tmxJsRes[k][segment]
       })
     }
     return res

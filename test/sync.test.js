@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vites
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import colors from 'colors'
 import { createFetchSimulator, jsonHandler } from './helpers/fetchSimulator.js'
 
 describe('sync (fetch-only mock, temp dir)', () => {
@@ -66,6 +67,31 @@ describe('sync (fetch-only mock, temp dir)', () => {
     const filePath = path.join(tempDir, 'en', 'common.json')
     expect(fs.existsSync(filePath)).toBe(true)
     expect(JSON.parse(fs.readFileSync(filePath, 'utf8'))).toEqual({ hello: 'world' })
+  })
+
+  // sync pulls the reference texts of a csv, xlsx, xliff or tmx file itself, next to the language's own namespace
+  it('writes the reference texts next to the translation of a csv file', async () => {
+    global.fetch = createFetchSimulator([
+      jsonHandler('/languages/', { en: { isReferenceLanguage: true }, de: {} }, 200),
+      jsonHandler('/download/', [
+        { key: 'pid/v1/en/common', size: 10, isPrivate: false },
+        { key: 'pid/v1/de/common', size: 10, isPrivate: false }
+      ], 200),
+      jsonHandler('/pid/v1/en/common', { hello: 'world' }, 200),
+      jsonHandler('/pid/v1/de/common', { hello: 'welt' }, 200)
+    ])
+    await expect(sync({
+      apiEndpoint: 'http://api',
+      projectId: 'pid',
+      version: 'v1',
+      path: tempDir,
+      format: 'csv',
+      pathMask: '{{language}}/{{namespace}}',
+      pathMaskInterpolationPrefix: '{{',
+      pathMaskInterpolationSuffix: '}}',
+      skipEmpty: false
+    })).resolves.toBeUndefined()
+    expect(fs.readFileSync(path.join(tempDir, 'de', 'common.csv'), 'utf8')).toBe('\ufeff"key","en","de"\n"hello","world","welt"\n')
   })
 
   it('--clean removes stale local files and deletes nothing remotely', async () => {
@@ -444,6 +470,106 @@ describe('sync (fetch-only mock, temp dir)', () => {
       expect(decodeURIComponent(enUpdate)).not.toContain('review=true')
     }
   )
+
+  it('reads a local csv file and sends the key it adds', async () => {
+    const updates = []
+    global.fetch = createFetchSimulator([
+      jsonHandler('/languages/', { en: { isReferenceLanguage: true } }, 200),
+      jsonHandler('/download/', [{ key: 'pid/v1/en/common', url: 'http://api/pid/v1/en/common', size: 10, isPrivate: false }], 200),
+      {
+        match: (url) => url.includes('/update/'),
+        response: async (url, options) => {
+          updates.push(JSON.parse(options.body))
+          return { status: 200, headers: { get: () => 'application/json' }, json: async () => ({}) }
+        }
+      },
+      jsonHandler('/pid/v1/en/common', { hello: 'world' }, 200)
+    ])
+    vi.spyOn(global, 'setTimeout').mockImplementation((fn) => { fn(); return 0 })
+    fs.mkdirSync(path.join(tempDir, 'en'))
+    fs.writeFileSync(path.join(tempDir, 'en', 'common.csv'), '\ufeff"key","en"\n"hello","world"\n"bye","Goodbye"\n')
+
+    await sync({
+      apiEndpoint: 'http://api',
+      apiKey: 'key',
+      projectId: 'pid',
+      version: 'v1',
+      path: tempDir,
+      format: 'csv',
+      pathMask: ['{{language}}', '{{namespace}}'].join(path.sep), // the local files are read by path.sep (Windows)
+      pathMaskInterpolationPrefix: '{{',
+      pathMaskInterpolationSuffix: '}}',
+      skipEmpty: false
+    })
+
+    expect(updates).toEqual([{ bye: 'Goodbye' }])
+  })
+
+  describe('csv files of a target language', () => {
+    let posts
+    const csvSync = (more) => sync({
+      apiEndpoint: 'http://api',
+      apiKey: 'key',
+      projectId: 'pid',
+      version: 'v1',
+      path: tempDir,
+      format: 'csv',
+      referenceLanguageOnly: false,
+      pathMask: ['{{language}}', '{{namespace}}'].join(path.sep), // the local files are read by path.sep (Windows)
+      pathMaskInterpolationPrefix: '{{',
+      pathMaskInterpolationSuffix: '}}',
+      skipEmpty: false,
+      ...more
+    })
+    const write = (lng, text) => {
+      fs.mkdirSync(path.join(tempDir, lng), { recursive: true })
+      fs.writeFileSync(path.join(tempDir, lng, 'common.csv'), text)
+    }
+    beforeEach(() => {
+      posts = []
+      global.fetch = createFetchSimulator([
+        jsonHandler('/languages/', { en: { isReferenceLanguage: true }, de: {} }, 200),
+        jsonHandler('/download/', [
+          { key: 'pid/v1/en/common', url: 'http://api/pid/v1/en/common', size: 10, isPrivate: false },
+          { key: 'pid/v1/de/common', url: 'http://api/pid/v1/de/common', size: 10, isPrivate: false }
+        ], 200),
+        {
+          match: (url, options) => String(options.method).toLowerCase() === 'post',
+          response: async (url, options) => {
+            posts.push([url.replace('http://api', ''), JSON.parse(options.body)])
+            return { status: 200, headers: { get: () => 'application/json' }, json: async () => ({}) }
+          }
+        },
+        jsonHandler('/pid/v1/en/common', { hello: 'world', other: 'x' }, 200),
+        jsonHandler('/pid/v1/de/common', { hello: 'welt', other: 'y' }, 200)
+      ])
+      vi.spyOn(global, 'setTimeout').mockImplementation((fn) => { fn(); return 0 })
+      write('en', '\ufeff"key","en"\n"hello","world"\n"other","x"\n')
+    })
+
+    // 12.0.0 to 12.12.0 wrote the reference column empty: read as the translation, every key looked removed
+    it('removes nothing when the reference column of the file is empty', async () => {
+      write('de', '\ufeff"key","en","de"\n"hello","","welt"\n"other","","y"\n')
+      await csvSync()
+      expect(posts).toEqual([])
+    })
+
+    it('sends a changed translation, not the reference text next to it', async () => {
+      write('de', '\ufeff"key","en","de"\n"hello","world","Welt!"\n"other","x","y"\n')
+      await csvSync({ updateValues: true })
+      expect(posts).toEqual([['/update/pid/v1/de/common', { hello: 'Welt!' }]])
+    })
+
+    it('stops at a file it cannot read the columns of, instead of removing its keys', async () => {
+      write('en', 'key;en\nhello;world\nother;x\n')
+      const errors = []
+      vi.spyOn(console, 'error').mockImplementation((message) => errors.push(colors.strip(message)))
+      vi.spyOn(process, 'exit').mockImplementation((code) => { throw new Error(`exit ${code}`) })
+      await expect(csvSync({ referenceLanguageOnly: true })).rejects.toThrow('exit 1')
+      expect(errors.join('\n')).toContain('Invalid content for "csv" format!\nThe file has no "key" column (its columns: "key;en").')
+      expect(posts).toEqual([])
+    })
+  })
 
   it('sends a .po msgctxt as the context of the keys it adds, and of no other key', async () => {
     const remote = { hello: 'world' }

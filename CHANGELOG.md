@@ -5,6 +5,46 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## Unreleased
+
+- The `csv`, `xlsx`, `xliff` and `tmx` files that `download` and `sync` write
+  carry the reference texts again. Since 12.0.0 the reference column of a `csv`
+  or `xlsx` file was empty, an `xliff` file had empty sources and two stray
+  units (`result` and `lastModified`), and a `tmx` file had no units at all.
+  A `tmx` file written by 12.0.0 to 12.12.0 is still empty on disk: download it
+  again before the next `sync`, which reads it as an empty namespace and
+  removes its keys.
+- `format` no longer empties a `tmx` file, and no longer adds stray units to an
+  `xliff` file.
+- `csv` files can be read again: since 12.0.0 `sync` and `save-missing` failed
+  on a local `csv` file and `format` on every `csv` file, with "Invalid content
+  for "csv" format!".
+- A `csv`, `xlsx` or `tmx` file of a target language is read from the column
+  (in `tmx` the segment) of that language. Before, `format` and `sync` with
+  `--reference-language-only false` read the reference column of every file: a
+  changed translation was never sent, `--update-values true` sent the reference
+  text as the translation, `format` wrote it over the translation, and next to
+  an empty reference column `sync` removed the keys of that language.
+- A `csv` or `xlsx` file without a `key` column or without the column of its
+  language now stops the run and names the missing column, for example a `csv`
+  saved with `;` as separator; so does a `tmx` file whose units have no segment
+  of its language. Before, such a file was read as a namespace without texts,
+  and `sync` removed every key of it.
+- A cell typed as a number in an `xlsx` file is read as its text. Before, the
+  key counted as missing, and `sync` removed it.
+- `format` reads an `xliff` file as `sync` does: a reference-language file
+  whose targets are all empty is read from its sources. It no longer changes
+  the reference texts of the other files when plural forms differ between the
+  languages.
+- A key named like a built-in object property (`constructor`, `toString`) that
+  the reference language lacks no longer gets a function's source as reference
+  text in `csv` and `xlsx`, and no longer breaks a `tmx` export; in `xliff` no
+  built-in stands in for a missing source or target.
+- `--overridden-only` no longer leaves out an overridden key with a `.` in its
+  name (the API answers such keys nested). In `csv`, `xlsx` and `xliff` a key
+  that only the target language overrides gets its reference text, and it
+  keeps its unit in `tmx`.
+
 ## [12.12.0](https://github.com/locize/locize-cli/compare/v12.11.1...v12.12.0) - 2026-11-29
 
 - Branches are workspaces now, as in Locize v3: new commands `create-workspace`,

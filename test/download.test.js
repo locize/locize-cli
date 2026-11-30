@@ -238,6 +238,22 @@ describe('download wide argument scenarios', () => {
     expect(content).toHaveProperty('foo')
   })
 
+  // the reference texts of these exports are pulled by download itself, next to the language's own namespace
+  it('should download in csv format with the reference texts next to the translation', async () => {
+    await (await import('../src/download.js')).default({
+      projectId: TEST_PROJECT_ID,
+      apiKey: TEST_API_KEY,
+      language: 'de',
+      namespace: 'common',
+      path: tempDir,
+      version: TEST_VERSION,
+      format: 'csv'
+    })
+    expect(fs.readFileSync(path.join(tempDir, 'de', 'common.csv'), 'utf-8')).toBe(
+      '\ufeff"key","en","de"\n"foo","bar","bär"\n"title","Hello","Hallo"\n'
+    )
+  })
+
   it('should download in yaml format', async () => {
     await (await import('../src/download.js')).default({
       projectId: TEST_PROJECT_ID,

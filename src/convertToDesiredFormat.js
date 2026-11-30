@@ -84,6 +84,19 @@ const warnLostKeys = (opt, namespace, data, nested) => {
 
 const prepareNestedYaml = (opt, namespace, data) => shouldUnflatten(data) ? warnLostKeys(opt, namespace, data, unflatten(data)) : data
 
+// a map without a prototype: a key named like a built-in (`constructor`, `toString`) is found only where it exists
+const plainMap = (obj) => Object.assign(Object.create(null), obj)
+
+// the reference texts csv, xlsx, xliff and tmx write next to a translation (data). opt.getNamespace answers as
+// getRemoteNamespace does: { result, lastModified }, result being the flat key/value map
+const getReferenceNamespace = async (opt, namespace, data) => {
+  // --overridden-only pulls the keys a language overrides: the reference text is wanted for the keys of this file
+  // too, whether the reference language overrides them or not
+  const refOpt = opt.overriddenOnly ? { ...opt, alsoKeys: new Set(Object.keys(flatten(data || {}))) } : opt
+  const { result } = await opt.getNamespace(refOpt, opt.referenceLanguage, namespace)
+  return plainMap(result)
+}
+
 const convertToDesiredFormat = async (
   opt,
   namespace,
@@ -132,7 +145,7 @@ const convertToDesiredFormat = async (
     return gettextConv.i18next2po(lng, flatData, gettextOpt)
   }
   if (opt.format === 'csv') {
-    const refNs = await opt.getNamespace(opt, opt.referenceLanguage, namespace)
+    const refNs = await getReferenceNamespace(opt, namespace, data)
     const js2CsvData = Object.keys(flatten(data)).reduce((mem, k) => {
       const value = data[k] || ''
       const line = {
@@ -146,7 +159,7 @@ const convertToDesiredFormat = async (
     return `\ufeff${await csv.writeToString(js2CsvData, { headers: true, quoteColumns: true })}`
   }
   if (opt.format === 'xlsx') {
-    const refNs = await opt.getNamespace(opt, opt.referenceLanguage, namespace)
+    const refNs = await getReferenceNamespace(opt, namespace, data)
     const js2XlsxData = Object.keys(flatten(data)).reduce((mem, k) => {
       const value = data[k] || ''
       const line = {
@@ -208,8 +221,8 @@ const convertToDesiredFormat = async (
     return stringsFile.compile(data)
   }
   if (['xliff2', 'xliff21', 'xliff22', 'xliff12', 'xlf2', 'xlf21', 'xlf22', 'xlf12'].indexOf(opt.format) > -1) {
-    const refNs = await opt.getNamespace(opt, opt.referenceLanguage, namespace)
-    const prepared = prepareCombinedExport(refNs, flatten(data))
+    const refNs = await getReferenceNamespace(opt, namespace, data)
+    const prepared = prepareCombinedExport(refNs, plainMap(flatten(data)))
     const js = await xliff.createjs(opt.referenceLanguage, lng, prepared.ref, prepared.trg, namespace)
     if (opt.format === 'xliff12' || opt.format === 'xlf12') {
       return await xliff.jsToXliff12(js, { inlineAsString: true })
@@ -236,7 +249,7 @@ const convertToDesiredFormat = async (
     return fluentConv.js2ftl(warnLostKeys(opt, namespace, data, unflatten(data)))
   }
   if (opt.format === 'tmx') {
-    const refNs = await opt.getNamespace(opt, opt.referenceLanguage, namespace)
+    const refNs = await getReferenceNamespace(opt, namespace, data)
     const js = flatten(data)
     const js2TmxData = Object.keys(js).reduce(
       (mem, k) => {
