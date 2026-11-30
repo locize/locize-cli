@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
-## Unreleased
+## [12.12.2](https://github.com/locize/locize-cli/compare/v12.12.1...v12.12.2) - 2026-11-30
 
 - A `tmx` file whose units have no `group` entry, as other tools write it, is
   read: its units belong to the file's namespace, next to the units of the
