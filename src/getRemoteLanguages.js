@@ -53,6 +53,7 @@ const getRemoteLanguages = async (opt) => {
     throw new Error('Reference language for project with id "' + opt.projectId + '" not found!')
   }
   opt.referenceLanguage = foundRefLng
+  opt.projectReferenceLanguage = foundRefLng // stays when sync treats another language as reference
 
   // reflng first
   lngs.splice(lngs.indexOf(opt.referenceLanguage), 1)

@@ -157,7 +157,8 @@ const convertToFlatFormat = async (opt, data, lng) => {
     return flatten(jsObjn[Object.keys(jsObjn)[0]][Object.keys(jsObjn[Object.keys(jsObjn)[0]])[0]])
   }
   if (opt.format === 'android') {
-    const res = await asr.asr2js(data.toString(), { comment: 'right' })
+    // skipUntranslatable: a sync never sends a translatable="false" string (sync.js keeps it in the source file)
+    const res = await asr.asr2js(data.toString(), { comment: 'right', skipUntranslatable: !!opt.skipUntranslatable })
     Object.keys(res).forEach((k) => {
       if (res[k] !== 'string' && typeof res[k].comment === 'string') {
         res[k] = {

@@ -4,6 +4,10 @@ import { mkdirp } from 'mkdirp'
 import convertToFlatFormat, { NEEDS_REVIEW_KEYS } from './convertToFlatFormat.js'
 import * as formats from './formats.js'
 import xcstrings from 'locize-xcstrings'
+import lngCodes from './lngs.js'
+import { pathMaskFor, toLocalCode, isSourceLanguage } from './localPaths.js'
+import { withoutUntranslatable } from './androidUntranslatable.js'
+import { esc as escapeRegExp } from './cleanPath.js'
 const fileExtensionsMap = formats.fileExtensionsMap
 const acceptedFileExtensions = formats.acceptedFileExtensions
 
@@ -20,11 +24,20 @@ const getDirectories = (srcpath) => {
 }
 
 const parseLocalLanguage = async (opt, lng) => {
-  const hasNamespaceInPath = opt.pathMask.indexOf(`${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`) > -1
-  const filledLngMask = opt.pathMask.replace(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`, opt.format === 'xcstrings' ? '' : lng)
+  // the source language may have a mask of its own, and a language may have
+  // another code in the file names (Android: pt-rBR for pt-BR), see localPaths.js
+  const pathMask = pathMaskFor(opt, lng)
+  const localLng = toLocalCode(opt, lng)
+  const lToken = `${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`
+  const nToken = `${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`
+  const hasNamespaceInPath = pathMask.indexOf(nToken) > -1
+  let filledLngMask = pathMask.replace(lToken, opt.format === 'xcstrings' ? '' : localLng)
+  // one .xcstrings holds every language: {{language}}/{{namespace}} is then
+  // {{namespace}}, where the writer (path.join) puts the file
+  if (opt.format === 'xcstrings') filledLngMask = path.normalize(filledLngMask).replace(/^[\\/]+/, '')
   let firstPartLngMask, lastPartLngMask
-  if (opt.pathMask.indexOf(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`) > opt.pathMask.indexOf(`${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`)) {
-    const secondPartMask = opt.pathMask.substring(opt.pathMask.lastIndexOf(path.sep) + 1)
+  if (pathMask.indexOf(lToken) > pathMask.indexOf(nToken)) {
+    const secondPartMask = pathMask.substring(pathMask.lastIndexOf(path.sep) + 1)
     firstPartLngMask = secondPartMask.substring(0, secondPartMask.indexOf(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`))
     lastPartLngMask = secondPartMask.substring(secondPartMask.indexOf(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`) + `${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`.length)
   }
@@ -61,7 +74,7 @@ const parseLocalLanguage = async (opt, lng) => {
             } catch (e) {}
             if (directoryExists) {
               let subFls = getFiles(path.join(opt.path, additionalSubDirsLeft, d, additionalSubDirs))
-              if (firstPartLngMask || lastPartLngMask) subFls = subFls.filter((f) => path.basename(f, path.extname(f)) === `${firstPartLngMask}${lng}${lastPartLngMask}`)
+              if (firstPartLngMask || lastPartLngMask) subFls = subFls.filter((f) => path.basename(f, path.extname(f)) === `${firstPartLngMask}${localLng}${lastPartLngMask}`)
 
               subFls = subFls.filter((f) => {
                 const a = path.join(additionalSubDirsLeft, d, additionalSubDirs, path.basename(f, path.extname(f)))
@@ -76,24 +89,33 @@ const parseLocalLanguage = async (opt, lng) => {
               files = files.concat(subFls.map((f) => `${additionalSubDirsLeft ? additionalSubDirsLeft + path.sep : ''}${d}${path.sep}${additionalSubDirs}${path.sep}${f}`))
             }
           } else {
-            const fls = getFiles(path.join(opt.path, additionalSubDirsLeft, d)).filter((f) => path.basename(f, path.extname(f)) === `${firstPartLngMask}${lng}${lastPartLngMask}`)
+            const fls = getFiles(path.join(opt.path, additionalSubDirsLeft, d)).filter((f) => path.basename(f, path.extname(f)) === `${firstPartLngMask}${localLng}${lastPartLngMask}`)
             files = files.concat(fls.map((f) => `${additionalSubDirsLeft ? additionalSubDirsLeft + path.sep : ''}${d}${path.sep}${f}`))
           }
         })
       } else {
-        files = getFiles(path.join(opt.path, lngPath))
+        // only the files the mask's file name fits (messages_de, not application.properties)
+        const fileMask = filledLngMask.substring(filledLngMask.lastIndexOf(path.sep) + 1)
+        const fileName = new RegExp('^' + fileMask.split(nToken).map(escapeRegExp).join('.+') + '$')
+        files = getFiles(path.join(opt.path, lngPath)).filter((f) => fileName.test(path.basename(f, path.extname(f))))
       }
     } else {
-      files = getFiles(opt.path)
-      // filter lng files...
-      const lngIndex = filledLngMask.indexOf(lng)
-      const lngLeftLength = filledLngMask.length - lngIndex
-      files = files.filter((f) => { // {{language}} can be left or right of {{namespace}}
-        if (opt.pathMask.indexOf(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`) < opt.pathMask.indexOf(`${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`)) {
-          return f.indexOf(lng) === lngIndex
-        }
-        return (path.basename(f, path.extname(f)).length - f.indexOf(lng)) === lngLeftLength
-      })
+      // the language's files: the code where the mask has it, the namespace
+      // anything around it (a code may also stand in a namespace name, as de
+      // in devise.de.yml, or in the mask's own word "namespace", as es)
+      const lngFile = new RegExp('^' + filledLngMask.split(nToken).map(escapeRegExp).join('.+') + '$')
+      files = getFiles(opt.path).filter((f) => lngFile.test(path.basename(f, path.extname(f))))
+      const named = opt.namespace || (opt.namespaces && opt.namespaces.length > 0)
+      if (!named && pathMask !== opt.pathMask && opt.pathMask.lastIndexOf(path.sep) <= 0 && opt.pathMask.indexOf(lToken) > -1) {
+        // the source's own mask (app-{{namespace}}) also fits the other
+        // languages' files beside it (app-messages_de next to app-messages):
+        // leave those out. The code is a known language with an optional
+        // script or region, wherever the name splits (_pt_BR, error_messages_de).
+        // Named namespaces need none of this: the names pick the files.
+        const code = '(?:' + lngCodes.map(escapeRegExp).join('|') + ')(?:[-_](?:[A-Za-z]{4}|[A-Za-z]{2}|\\d{3}))*'
+        const otherLngFile = new RegExp('^' + opt.pathMask.split(lToken).map((part) => part.split(nToken).map(escapeRegExp).join('.+')).join(code) + '$', 'i')
+        files = files.filter((f) => !otherLngFile.test(path.basename(f, path.extname(f))))
+      }
     }
   } catch (err) {}
 
@@ -135,14 +157,14 @@ const parseLocalLanguage = async (opt, lng) => {
     }
     if (opt.namespace) {
       let hasNamespaceInPathPask = !opt.pathMask || !opt.pathMaskInterpolationPrefix || !opt.pathMaskInterpolationSuffix
-      hasNamespaceInPathPask = !hasNamespaceInPathPask && opt.pathMask.indexOf(`${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`) > -1
-      if (!hasNamespaceInPathPask && namespace === lng) {
+      hasNamespaceInPathPask = !hasNamespaceInPathPask && pathMask.indexOf(`${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`) > -1
+      if (!hasNamespaceInPathPask && namespace === localLng) {
         namespace = opt.namespace
       }
     }
     if (opt.format === 'xcstrings') {
       try {
-        const content = xcstrings.xcstrings2locize(data)
+        const content = xcstrings.xcstrings2locize(data.toString())
         const stat = await fs.promises.stat(fPath)
         return Object.keys(content.resources).map((l) => ({
           namespace,
@@ -160,7 +182,9 @@ const parseLocalLanguage = async (opt, lng) => {
     } else {
       let content
       try {
-        content = await convertToFlatFormat(opt, data, lng)
+        content = await convertToFlatFormat(opt.format === 'android' ? { ...opt, skipUntranslatable: true } : opt, data, lng)
+        // a target file may translate what the source keeps untranslated
+        if (opt.format === 'android' && !isSourceLanguage(opt, lng)) content = withoutUntranslatable(opt, namespace, content)
       } catch (err) {
         err.message = 'Invalid content for "' + opt.format + '" format!\n' + (err.message || '')
         err.message += '\n' + fPath

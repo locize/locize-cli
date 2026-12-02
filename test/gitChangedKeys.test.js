@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import xcstrings from 'locize-xcstrings'
 import { resolveGitCompareRef, getChangedKeysByNamespace, filterComparedToChangedKeys } from '../src/gitChangedKeys.js'
 
 // isolate from the developer's global git config (signing, hooks, defaultBranch)
@@ -62,6 +63,50 @@ describe('gitChangedKeys', () => {
     filterComparedToChangedKeys(compared, changedKeysByNamespace)
     expect(compared[0].diff.toAdd).toEqual(['subject'])
     expect(compared[1].diff.toAdd).toEqual([])
+  })
+
+  it('reads an .xcstrings catalog at the base (git returns a Buffer)', async () => {
+    const catalog = (hello) => ({
+      sourceLanguage: 'en',
+      version: '1.0',
+      strings: {
+        hello: { localizations: { en: { stringUnit: { state: 'translated', value: hello } } } },
+        bye: { localizations: { en: { stringUnit: { state: 'translated', value: 'Bye' } } } }
+      }
+    })
+    git(['init', '-b', 'main'], tempDir)
+    const p = writeJson('Localizable.xcstrings', catalog('Hello'))
+    git(['add', '.'], tempDir)
+    commit(tempDir, 'base')
+    git(['checkout', '-q', '-b', 'feature'], tempDir)
+    writeJson('Localizable.xcstrings', catalog('Hello there'))
+
+    const opt = { path: tempDir, format: 'xcstrings' }
+    const { base, compareRef } = resolveGitCompareRef(opt)
+    opt.gitBaseName = base
+    opt.gitCompareRef = compareRef
+    const content = xcstrings.xcstrings2locize(fs.readFileSync(p, 'utf8')).resources.en
+    const changed = await getChangedKeysByNamespace(opt, [{ namespace: 'Localizable', path: p, language: 'en', content }])
+    expect([...changed.get('Localizable')]).toEqual(['hello'])
+  })
+
+  it('counts an Android string as changed when the branch makes it translatable', async () => {
+    const xml = (attr) => `<resources><string name="tagline"${attr}>Fast</string><string name="hello">Hello</string></resources>`
+    git(['init', '-b', 'main'], tempDir)
+    const p = path.join(tempDir, 'values', 'strings.xml')
+    fs.mkdirSync(path.dirname(p), { recursive: true })
+    fs.writeFileSync(p, xml(' translatable="false"'))
+    git(['add', '.'], tempDir)
+    commit(tempDir, 'base')
+    git(['checkout', '-q', '-b', 'feature'], tempDir)
+    fs.writeFileSync(p, xml(''))
+
+    const opt = { path: tempDir, format: 'android' }
+    const { compareRef } = resolveGitCompareRef(opt)
+    opt.gitCompareRef = compareRef
+    const content = { tagline: { value: 'Fast' }, hello: { value: 'Hello' } }
+    const changed = await getChangedKeysByNamespace(opt, [{ namespace: 'strings', path: p, language: 'en', content }])
+    expect([...changed.get('strings')]).toEqual(['tagline'])
   })
 
   it('includes all plural variants of a base key when any variant changed in that file', () => {

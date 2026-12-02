@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [12.13.0](https://github.com/locize/locize-cli/compare/v12.12.2...v12.13.0) - 2026-12-02
+
+- `sync`, `download` and `save-missing` take `--reference-language-path-mask`:
+  the path mask of the reference language when its files have no language
+  code, as Android's `values/strings.xml`, Java's `messages.properties`, .NET's
+  `Strings.resx` or Angular's `messages.xlf`. One `sync` now covers such a
+  project, for example
+  `--path-mask "values-{{language}}/{{namespace}}" --reference-language-path-mask "values/{{namespace}}" --namespace strings`.
+  Before, the reference file could only be synced on its own with `--language`,
+  and a mask with the language wrote it a second time (`values-en/`). A mask
+  whose file name is the namespace alone (`values/{{namespace}}`,
+  `{{namespace}}`) needs the namespaces named with `--namespace`; without it
+  `sync` and `save-missing` stop, as every file in that folder would count as
+  a reference file (`colors.xml`, an `application.properties`).
+- Android: in `values-{{language}}` folders a language is read and written with
+  Android's own code, `pt-BR` as `values-pt-rBR` and `sr-Latn` as
+  `values-b+sr+Latn`; a language the project spells `pt_BR` keeps that
+  spelling. Before, such a folder was not read, and the language was written as
+  `values-pt-BR`, which Android does not load. `--clean true` also removes the
+  `values-b+…` folders.
+- Android: a `<string>`, `<string-array>` or `<plurals>` marked
+  `translatable="false"` stays out of Locize. `sync` and `save-missing` no
+  longer send it, and the files `sync` and `download` write leave it out of the
+  target languages and write it back into the reference file exactly as it
+  stands there, at the end of `<resources>` (android-string-resource 2.5.0),
+  read from that file right before it is overwritten, or before
+  `--clean-local-files` deletes it. Before, the attribute was lost and the
+  string was translated into every language. Such keys that earlier runs sent are
+  removed from Locize by the next `sync` (a dry run lists them), unless
+  `--skip-delete true`.
+- `sync` and `save-missing` read local `.xcstrings` files again: since 12.0.0
+  every run stopped with "Invalid content for "xcstrings" format!", and
+  `sync --changed-only` could not read the catalog at the base. With the
+  default mask the catalog is found where `sync` writes it.
+- A mask with the language after the namespace (`{{namespace}}.{{language}}`,
+  `{{namespace}}_{{language}}`) reads a file whose language stands where the
+  mask has it. Before, a namespace that holds the language code was skipped
+  (`devise.de.yml`, `messages_es.properties`), and `es`, `am`, `ce`, `na` and
+  `pa` were never read, as the mask's word "namespace" holds them. A mask with
+  a folder reads only the files its file name fits: before, every file in that
+  folder was read, and one such as `application.properties` beside
+  `messages_de.properties` stopped the run.
+- `@donedeal0/superdiff` 4.3.2, `fast-csv` 5.0.8, `yaml` 2.9.1.
+
 ## [12.12.2](https://github.com/locize/locize-cli/compare/v12.12.1...v12.12.2) - 2026-11-30
 
 - A `tmx` file whose units have no `group` entry, as other tools write it, is

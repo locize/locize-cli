@@ -25,14 +25,14 @@
     }
   },
   "dependencies": {
-    "@donedeal0/superdiff": "4.3.0",
+    "@donedeal0/superdiff": "4.3.2",
     "@js.properties/properties": "0.5.4",
-    "android-string-resource": "2.4.0",
+    "android-string-resource": "2.5.0",
     "cacheable-lookup": "6.1.0",
     "colors": "1.4.0",
     "commander": "14.0.3",
     "dotenv": "17.4.2",
-    "fast-csv": "5.0.7",
+    "fast-csv": "5.0.8",
     "flat": "5.0.2",
     "fluent_conv": "3.3.4",
     "gettext-converter": "1.4.1",
@@ -46,17 +46,17 @@
     "strings-file": "0.0.5",
     "tmexchange": "2.0.7",
     "xliff": "6.5.3",
-    "yaml": "2.9.0"
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@rollup/plugin-replace": "6.0.3",
-    "@rollup/plugin-terser": "1.0.0",
-    "@yao-pkg/pkg": "6.22.0",
+    "@rollup/plugin-terser": "1.0.2",
+    "@yao-pkg/pkg": "6.26.1",
     "eslint": "9.39.5",
     "eslint-plugin-import": "2.32.0",
     "gh-release": "8.1.0",
-    "neostandard": "0.13.0",
-    "rollup": "4.62.5",
+    "neostandard": "0.14.1",
+    "rollup": "4.69.3",
     "vitest": "4.1.11"
   },
   "scripts": {

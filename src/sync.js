@@ -20,6 +20,8 @@ import addLanguage from './addLanguage.js'
 import { resolveGitCompareRef, getChangedKeysByNamespace, filterComparedToChangedKeys } from './gitChangedKeys.js'
 import os from 'node:os'
 import lngCodes from './lngs.js'
+import { fillPathMask, pathMaskFor, toLocalCode, fromLocalCode, checkReferenceLanguagePathMask } from './localPaths.js'
+import { readUntranslatable } from './androidUntranslatable.js'
 import cleanPath from './cleanPath.js'
 import parseDownloadKey, { isWritableKey } from './parseDownloadKey.js'
 
@@ -177,7 +179,7 @@ const cleanupLanguages = (opt, remoteLanguages) => {
   remoteLanguages.forEach((lng) => {
     if (opt.language && opt.language !== lng) return
     if (opt.languages && opt.languages.length > 0 && opt.languages.indexOf(lng) < 0) return
-    const filledLngMask = opt.pathMask.replace(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`, lng)
+    const filledLngMask = pathMaskFor(opt, lng).replace(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`, toLocalCode(opt, lng))
     let lngPath
     if (filledLngMask.lastIndexOf(path.sep) > 0) {
       lngPath = filledLngMask.substring(0, filledLngMask.lastIndexOf(path.sep))
@@ -365,6 +367,7 @@ async function downloadAll (opt, remoteLanguages, omitRef = false, manipulate) {
     const concurrency = opt.unpublished ? 5 : 20
     // marked values leave a gettext file as "#, fuzzy": the unpublished rows are pulled raw for it
     if (opt.unpublished && formats.GETTEXT_FORMATS.indexOf(opt.format) > -1) opt.raw = true
+    if (!opt.dry) readUntranslatable(opt, [...new Set(downloads.map((d) => parseDownloadKey(d.key).namespace))])
     await pEachLimit(downloads, concurrency, async (download) => {
       const { language, namespace } = parseDownloadKey(download.key)
       opt.isPrivate = download.isPrivate
@@ -382,14 +385,15 @@ async function downloadAll (opt, remoteLanguages, omitRef = false, manipulate) {
 
       if (manipulate && typeof manipulate === 'function') manipulate(language, namespace, ns)
 
-      const converted = await convertToDesiredFormat(opt, namespace, language, ns, lastModified)
+      const filledMask = fillPathMask(opt, language, namespace) + reversedFileExtensionsMap[opt.format]
+      const converted = await convertToDesiredFormat(opt, namespace, language, ns, lastModified, path.join(opt.path, filledMask))
       // convertToDesiredFormatP either resolves converted or throws
       let convertedText = converted
       if (Array.isArray(converted) && converted.length === 1) convertedText = converted[0]
 
-      const filledMask = opt.pathMask.replace(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`, language).replace(`${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`, namespace) + reversedFileExtensionsMap[opt.format]
       if (opt.dry) return
-      if (opt.pathMask.indexOf(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`) > opt.pathMask.indexOf(`${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`) && filledMask.lastIndexOf(path.sep) > 0) {
+      const lngPathMask = pathMaskFor(opt, language)
+      if (lngPathMask.indexOf(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`) > lngPathMask.indexOf(`${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`) && filledMask.lastIndexOf(path.sep) > 0) {
         mkdirp.sync(path.join(opt.path, filledMask.substring(0, filledMask.lastIndexOf(path.sep))))
       }
       const parentDir = path.dirname(path.join(opt.path, filledMask))
@@ -738,7 +742,7 @@ const listEntries = (dir) => {
  * under opt.path (only when the path mask starts with the language segment —
  * the default `{{language}}/{{namespace}}` layout).
  */
-const discoverLocalLanguages = (opt) => {
+const discoverLocalLanguages = (opt, remoteLanguages) => {
   if (opt.languages && opt.languages.length > 0) return [...opt.languages]
   if (opt.language) return [opt.language]
   const languageToken = `${opt.pathMaskInterpolationPrefix || '{{'}language${opt.pathMaskInterpolationSuffix || '}}'}`
@@ -748,7 +752,7 @@ const discoverLocalLanguages = (opt) => {
   try {
     dirs = fs.readdirSync(opt.path)
       .filter((file) => fs.statSync(path.join(opt.path, file)).isDirectory())
-      .map((dir) => ({ dir, lng: opt.languageFolderPrefix ? dir.replace(opt.languageFolderPrefix, '') : dir }))
+      .map((dir) => ({ dir, lng: fromLocalCode(opt, opt.languageFolderPrefix ? dir.replace(opt.languageFolderPrefix, '') : dir, remoteLanguages) }))
   } catch (err) {
     return []
   }
@@ -827,7 +831,7 @@ async function continueToSync (opt) {
   // server decides whether the key may (admin always; write-capable keys
   // while the project is empty). On rejection we warn instead of silently
   // ignoring the local files (the pre-existing behavior).
-  const missingRemotely = discoverLocalLanguages(opt).filter((l) => remoteLanguages.indexOf(l) < 0)
+  const missingRemotely = discoverLocalLanguages(opt, remoteLanguages).filter((l) => remoteLanguages.indexOf(l) < 0)
   if (missingRemotely.length > 0) {
     if (opt.apiKey && !opt.dry) {
       const created = []
@@ -858,6 +862,7 @@ async function continueToSync (opt) {
     console.log(colors.grey(`checking local${opt.path !== process.cwd() ? ` (${opt.path})` : ''} only reference language...`))
     let localNamespaces = await parseLocalReference(opt)
     if (!opt.dry && opt.cleanLocalFiles) {
+      readUntranslatable(opt, [...new Set(localNamespaces.map((ln) => ln.namespace))])
       localNamespaces.forEach((ln) => fs.unlinkSync(ln.path))
       localNamespaces = []
     }
@@ -870,6 +875,7 @@ async function continueToSync (opt) {
   console.log(colors.grey(`checking local${opt.path !== process.cwd() ? ` (${opt.path})` : ''}...`))
   let localNamespaces = await parseLocalLanguages(opt, remoteLanguages)
   if (!opt.dry && opt.cleanLocalFiles) {
+    readUntranslatable(opt, [...new Set(localNamespaces.map((ln) => ln.namespace))])
     localNamespaces.forEach((ln) => fs.unlinkSync(ln.path))
     localNamespaces = []
   }
@@ -921,12 +927,13 @@ async function syncInternal (opt) {
       throw new Error(`${opt.path} does not exist!`)
     }
   }
-  if (!opt.dry) mkdirp.sync(opt.path)
-
   if (opt.namespace && opt.namespace.indexOf(',') > 0 && opt.namespace.indexOf(' ') < 0) {
     opt.namespaces = opt.namespace.split(',')
     delete opt.namespace
   }
+  checkReferenceLanguagePathMask(opt)
+
+  if (!opt.dry) mkdirp.sync(opt.path)
 
   opt.pathMaskInterpolationPrefix = opt.pathMaskInterpolationPrefix || '{{'
   opt.pathMaskInterpolationSuffix = opt.pathMaskInterpolationSuffix || '}}'

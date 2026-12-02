@@ -15,6 +15,8 @@ import isValidUuid from './isValidUuid.js'
 import mapLimit from './mapLimit.js'
 import cleanPath from './cleanPath.js'
 import parseDownloadKey, { isWritableKey } from './parseDownloadKey.js'
+import { fillPathMask, toLocalCode } from './localPaths.js'
+import { readUntranslatable } from './androidUntranslatable.js'
 
 const reversedFileExtensionsMap = formats.reversedFileExtensionsMap
 
@@ -80,6 +82,7 @@ async function handleDownload (opt, url, err, res, downloads) {
       })
     }
   } else {
+    if (opt.version) readUntranslatable(opt, [...new Set(downloads.map((d) => parseDownloadKey(d.key).namespace))])
     await mapLimit(downloads, 20, async (download) => {
       const { version, language, namespace } = parseDownloadKey(download.key)
       opt.isPrivate = download.isPrivate
@@ -89,27 +92,19 @@ async function handleDownload (opt, url, err, res, downloads) {
       if (opt.skipEmpty && Object.keys(flatten(nsData)).length === 0) {
         return
       }
+      let filledMask = fillPathMask(opt, language, namespace) + reversedFileExtensionsMap[opt.format]
+      if (opt.version && opt.language && opt.languageFolderPrefix && filledMask.indexOf(path.sep) > 0) filledMask = filledMask.replace(opt.languageFolderPrefix + toLocalCode(opt, language), '')
+      const file = opt.version ? path.join(opt.path, filledMask) : path.join(opt.path, version, filledMask)
       let converted
       try {
-        converted = await convertToDesiredFormat(opt, namespace, language, nsData, lastModified)
+        converted = await convertToDesiredFormat(opt, namespace, language, nsData, lastModified, file)
       } catch (err) {
         err.message = 'Invalid content for "' + opt.format + '" format!\n' + (err.message || '')
         throw err
       }
-      let filledMask = opt.pathMask.replace(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`, language).replace(`${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`, namespace) + reversedFileExtensionsMap[opt.format]
       const fileContent = (opt.format !== 'xlsx' && !converted.endsWith('\n')) ? (converted + '\n') : converted
-      if (!opt.version) {
-        mkdirp.sync(path.dirname(path.join(opt.path, version, filledMask)))
-        fs.writeFileSync(path.join(opt.path, version, filledMask), fileContent)
-      } else if (!opt.language) {
-        mkdirp.sync(path.dirname(path.join(opt.path, filledMask)))
-        fs.writeFileSync(path.join(opt.path, filledMask), fileContent)
-      } else {
-        if (opt.languageFolderPrefix && filledMask.indexOf(path.sep) > 0) filledMask = filledMask.replace(opt.languageFolderPrefix + language, '')
-        const parentDir = path.dirname(path.join(opt.path, filledMask))
-        mkdirp.sync(parentDir)
-        fs.writeFileSync(path.join(opt.path, filledMask), fileContent)
-      }
+      mkdirp.sync(path.dirname(file))
+      fs.writeFileSync(file, fileContent)
     })
     console.log(colors.green(`downloaded ${url} to ${opt.path}...`))
   }
@@ -157,6 +152,7 @@ async function handlePull (opt, toDownload) {
       }
     })
   } else {
+    readUntranslatable(opt, [...new Set(toDownload.map((d) => d.namespace))])
     await mapLimit(toDownload, 5, async (download) => {
       const lng = download.language
       const namespace = download.namespace
@@ -166,17 +162,17 @@ async function handlePull (opt, toDownload) {
       if (opt.skipEmpty && Object.keys(flatten(nsData)).length === 0) {
         return
       }
+      const file = path.join(opt.path, fillPathMask(opt, lng, namespace) + reversedFileExtensionsMap[opt.format])
       let converted
       try {
-        converted = await convertToDesiredFormat(opt, namespace, lng, nsData, lastModified)
+        converted = await convertToDesiredFormat(opt, namespace, lng, nsData, lastModified, file)
       } catch (err) {
         err.message = 'Invalid content for "' + opt.format + '" format!\n' + (err.message || '')
         throw err
       }
-      const filledMask = opt.pathMask.replace(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`, lng).replace(`${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`, namespace) + reversedFileExtensionsMap[opt.format]
       const fileContent = (opt.format !== 'xlsx' && !converted.endsWith('\n')) ? (converted + '\n') : converted
-      mkdirp.sync(path.dirname(path.join(opt.path, filledMask)))
-      fs.writeFileSync(path.join(opt.path, filledMask), fileContent)
+      mkdirp.sync(path.dirname(file))
+      fs.writeFileSync(file, fileContent)
     })
     console.log(colors.green(`downloaded ${url} to ${opt.path}...`))
   }

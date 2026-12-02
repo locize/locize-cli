@@ -3,8 +3,9 @@ import path from 'node:path'
 import lngCodes from './lngs.js'
 import { reversedFileExtensionsMap } from './formats.js'
 
-const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const lngPattern = `(?:${lngCodes.map(esc).join('|')})(?:[-_][\\w-]+)?`
+export const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// a code, also as Android writes a script or a longer tag (values-b+sr+Latn)
+const lngPattern = `(?:(?:${lngCodes.map(esc).join('|')})(?:[-_][\\w-]+)?|b\\+[a-z]{2,3}(?:\\+[a-z0-9]+)*)`
 
 // --clean removes what the path mask writes into --path and nothing else:
 // leading static mask folders are entered, then only the entries the next

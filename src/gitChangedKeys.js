@@ -113,8 +113,9 @@ export async function getChangedKeysByNamespace (opt, referenceNamespaces) {
     if (oldData !== null) {
       try {
         oldFlat = opt.format === 'xcstrings'
-          ? (xcstrings.xcstrings2locize(oldData).resources[ns.language] || {})
-          : await convertToFlatFormat(opt, oldData, ns.language)
+          ? (xcstrings.xcstrings2locize(oldData.toString()).resources[ns.language] || {})
+          // Android: compared without the translatable="false" strings, as the local file is read
+          : await convertToFlatFormat(opt.format === 'android' ? { ...opt, skipUntranslatable: true } : opt, oldData, ns.language)
       } catch (err) {
         // An unparsable base version must not silently become "all keys
         // changed" (over-syncs and over-translates) or "no keys changed"

@@ -276,6 +276,7 @@ program
   .option('-s, --skip-empty <true|false>', 'Skips to download empty files (default: true)', 'true')
   .option('-P, --language-folder-prefix <prefix>', 'This will be added as a local folder name prefix in front of the language.', '')
   .option('-m, --path-mask <mask>', 'This will define the folder and file structure; do not add a file extension (default: {{language}}/{{namespace}})', `{{language}}${path.sep}{{namespace}}`)
+  .option('--reference-language-path-mask <mask>', 'The path mask of the reference language when its files have no language code, used instead of --path-mask for that language; for example values/{{namespace}} (Android) or {{namespace}} (Java, .NET)', '')
   .option('-c, --clean <true|false>', 'Removes what the path mask wrote into --path (language folders or files; dot entries stay). Refused when --path is the working directory or a git repository root, unless the path mask starts with a folder (default: false)', 'false')
   .option('--up, --unpublished <true|false>', 'Downloads the current (unpublished) translations. Counts as private downloads: included from the Growth plan on, refused (403) on Free, Starter and Starter-Plus (default: false)', 'false')
   .option('--oo, --overridden-only <true|false>', 'Downloads only the current overridden (unpublished) translations of a tenant or workspace project. Counts as private downloads: included from the Growth plan on, refused (403) on Free, Starter and Starter-Plus (default: false)', 'false')
@@ -341,6 +342,7 @@ program
       clean,
       languageFolderPrefix,
       pathMask,
+      referenceLanguagePathMask: options.referenceLanguagePathMask || undefined,
       unpublished,
       branch,
       workspace,
@@ -410,6 +412,10 @@ program
     console.log()
   })
 
+// The agent skill locize-sync-translation-files (skills/ in locize-mcp-server
+// and locize-agents) gives agents the sync and download commands for the
+// translation files of other libraries: a changed option or default here
+// changes it too.
 program
   .command('sync')
   .alias('s')
@@ -433,6 +439,7 @@ program
   .option('-S, --skip-delete <true|false>', 'This will skip the removal of keys on Locize. (default: false)', 'false')
   .option('-D, --delete-remote-namespace <true|false>', 'This will delete a complete namespace on Locize, if a local file in reference language was deleted. (default: false)', 'false')
   .option('-m, --path-mask <mask>', 'This will define the folder and file structure; do not add a file extension (default: {{language}}/{{namespace}})', `{{language}}${path.sep}{{namespace}}`)
+  .option('--reference-language-path-mask <mask>', 'The path mask of the reference language when its files have no language code, used instead of --path-mask for that language; for example values/{{namespace}} (Android) or {{namespace}} (Java, .NET)', '')
   .option('-P, --language-folder-prefix <prefix>', 'This will be added as a local folder name prefix in front of the language.', '')
   .option('-d, --dry <true|false>', 'Dry run (default: false)', 'false')
   .option('-R, --reference-language-only <true|false>', 'Check for changes in reference language only. (default: true)', 'true')
@@ -535,6 +542,7 @@ program
       namespace,
       dry,
       pathMask,
+      referenceLanguagePathMask: options.referenceLanguagePathMask || undefined,
       unpublished,
       autoCreatePath,
       backupDeletedPath,
@@ -562,6 +570,7 @@ program
   .option('-p, --path <path>', `Specify the path that should be used (default: ${process.cwd()})`, process.cwd())
   .option('-f, --format <json>', 'File format of namespaces (default: json; [nested, flat, xliff2, xliff21, xliff22, xliff12, xlf2, xlf21, xlf22, xlf12, android, yaml, yaml-rails, yaml-rails-ns, yaml-nested, yml, yml-rails, yml-nested, csv, xlsx, po, strings, resx, fluent, tmx, laravel, properties, xcstrings])', 'json')
   .option('-m, --path-mask <mask>', 'This will define the folder and file structure; do not add a file extension (default: {{language}}/{{namespace}})', `{{language}}${path.sep}{{namespace}}`)
+  .option('--reference-language-path-mask <mask>', 'The path mask of the reference language when its files have no language code, used instead of --path-mask for that language; for example values/{{namespace}} (Android) or {{namespace}} (Java, .NET)', '')
   .option('-P, --language-folder-prefix <prefix>', 'This will be added as a local folder name prefix in front of the language.', '')
   .option('-d, --dry <true|false>', 'Dry run (default: false)', 'false')
   .option('-R, --reference-language-only <true|false>', 'Check for changes in reference language only. (default: true)', 'true')
@@ -624,7 +633,8 @@ program
       language,
       namespace,
       dry,
-      pathMask
+      pathMask,
+      referenceLanguagePathMask: options.referenceLanguagePathMask || undefined
     })
   })
   .on('--help', () => {

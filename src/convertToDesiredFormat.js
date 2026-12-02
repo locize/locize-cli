@@ -4,6 +4,7 @@ import csv from 'fast-csv'
 import xlsx from './vendor/xlsx/xlsx.mjs'
 import yaml from 'yaml'
 import asr from 'android-string-resource'
+import { untranslatableOptions } from './androidUntranslatable.js'
 import stringsFile from 'strings-file'
 import xliff from 'xliff'
 import resx from 'resx'
@@ -102,7 +103,8 @@ const convertToDesiredFormat = async (
   namespace,
   lng,
   data,
-  lastModified
+  lastModified,
+  file // the path the result is written to (Android reads what the source file keeps)
 ) => {
   opt.getNamespace = opt.getNamespace || getRemoteNamespace
   const isEmpty = !data || Object.keys(data).length === 0
@@ -212,7 +214,8 @@ const convertToDesiredFormat = async (
     return yaml.stringify(removeUndefinedFromArrays(newDataNs))
   }
   if (opt.format === 'android') {
-    return await asr.js2asr(flatten(data))
+    const keep = untranslatableOptions(opt, namespace, lng, file)
+    return keep ? await asr.js2asr(flatten(data), keep) : await asr.js2asr(flatten(data))
   }
   if (opt.format === 'strings') {
     Object.keys(data).forEach((k) => {

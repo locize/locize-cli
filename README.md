@@ -194,6 +194,15 @@ or add a format like (json, nested, flat, xliff2, xliff21, xliff22, xliff12, xlf
 locize sync --api-key my-api-key-d9de-4f55-9855-a9ef0ed44672 --project-id my-project-id-93e1-442a-ab35-24331fa294ba --format android
 ```
 
+*Files without a language code:* the reference file of Android (`res/values/strings.xml`), Java (`messages.properties`), .NET (`Strings.resx`) or Angular (`messages.xlf`) has no code in its name. Give its own mask with `--reference-language-path-mask`, and keep `--path-mask` for the other languages:
+
+```sh
+locize sync --path app/src/main/res --path-mask "values-{{language}}/{{namespace}}" --reference-language-path-mask "values/{{namespace}}" --namespace strings --format android
+locize sync --path src/main/resources --path-mask "{{namespace}}_{{language}}" --reference-language-path-mask "{{namespace}}" --namespace messages --format properties
+```
+
+Name the namespaces with `--namespace` when the reference mask's file name is the namespace alone, or every file in that folder would count (`colors.xml`, `application.properties`). For a first import, list the languages with `--languages` (with `--reference-language-only false`), as folders like `values-de` are not discovered. In `values-{{language}}` folders the language has Android's code (`values-pt-rBR` for `pt-BR`, `values-b+sr+Latn` for `sr-Latn`). Strings marked `translatable="false"` are not sent to Locize, are left out of the target languages and stay in the reference file exactly as written, at the end of `<resources>`.
+
 **‼️ By default: The reference language in your local repository is the master ‼️**
 
 - if you have new keys in your local namespace it will add the missing one to Locize

@@ -8,6 +8,7 @@ import parseLocalLanguages from './parseLocalLanguages.js'
 import getRemoteNamespace from './getRemoteNamespace.js'
 import os from 'node:os'
 import mapLimit from './mapLimit.js'
+import { checkReferenceLanguagePathMask } from './localPaths.js'
 
 const reversedFileExtensionsMap = formats.reversedFileExtensionsMap
 
@@ -120,6 +121,12 @@ const missing = async (opt) => {
   if (opt.namespace && opt.namespace.indexOf(',') > 0) {
     opt.namespaces = opt.namespace.split(',')
     delete opt.namespace
+  }
+  try {
+    checkReferenceLanguagePathMask(opt)
+  } catch (err) {
+    handleError(err)
+    return
   }
   opt.pathMaskInterpolationPrefix = opt.pathMaskInterpolationPrefix || '{{'
   opt.pathMaskInterpolationSuffix = opt.pathMaskInterpolationSuffix || '}}'
