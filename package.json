@@ -39,7 +39,7 @@
     "https-proxy-agent": "7.0.6",
     "ini": "6.0.0",
     "laravelphp": "2.0.7",
-    "locize-xcstrings": "2.0.0",
+    "locize-xcstrings": "2.0.1",
     "lodash.clonedeep": "4.5.0",
     "mkdirp": "3.0.1",
     "resx": "2.0.4",

@@ -17,6 +17,10 @@ Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
   or add the language in the project settings first. An empty folder (a sync
   to download), target files of languages the project has and a run with
   `--clean true` are synced as before.
+- update locize-xcstrings to 2.0.1: `download --format xcstrings` keeps a key
+  named like a built-in property (`toString`, `constructor`), which it dropped
+  before, and reading a `.xcstrings` file no longer writes onto
+  `Object.prototype` (a key named `__proto__` is left out).
 
 ## [12.13.0](https://github.com/locize/locize-cli/compare/v12.12.2...v12.13.0) - 2026-12-02
 
