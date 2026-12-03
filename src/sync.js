@@ -22,7 +22,7 @@ import os from 'node:os'
 import lngCodes from './lngs.js'
 import { fillPathMask, pathMaskFor, toLocalCode, fromLocalCode, checkReferenceLanguagePathMask } from './localPaths.js'
 import { readUntranslatable } from './androidUntranslatable.js'
-import cleanPath from './cleanPath.js'
+import cleanPath, { esc, maskSegmentPattern } from './cleanPath.js'
 import parseDownloadKey, { isWritableKey } from './parseDownloadKey.js'
 
 const reversedFileExtensionsMap = formats.reversedFileExtensionsMap
@@ -777,6 +777,81 @@ const discoverLocalLanguages = (opt, remoteLanguages) => {
 }
 
 /**
+ * The languages of which a file lies where --path-mask puts it. Read only:
+ * parseLocalLanguage creates the language folders while it looks. Leading
+ * static folders of the mask are entered; every other segment is matched as
+ * cleanPath.js matches it (any case), with the language's local code, and the
+ * last one with one of the given extensions (by default any the CLI lists).
+ */
+const languagesWithLocalFiles = (opt, lngs, extensions = formats.acceptedFileExtensions) => {
+  const L = `${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`
+  const N = `${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`
+  // xcstrings holds all languages in one file per namespace: the writer drops {{language}}
+  const mask = opt.format === 'xcstrings' ? opt.pathMask.replace(L, '') : opt.pathMask
+  const segments = mask.split(/[\\/]/).filter(Boolean)
+  const extensionPattern = `(?:${extensions.map(esc).join('|')})`
+  const isStatic = (segment) => !segment.includes(L) && !segment.includes(N)
+  return lngs.filter((lng) => {
+    const code = esc(toLocalCode(opt, lng))
+    const patterns = segments.map((segment, i) => {
+      const extension = i === segments.length - 1 ? extensionPattern : ''
+      return new RegExp(`^${maskSegmentPattern(segment, L, N, code)}${extension}$`, 'i')
+    })
+    const found = (dir, i) => {
+      const last = i === segments.length - 1
+      if (!last && isStatic(segments[i])) {
+        const next = path.join(dir, segments[i])
+        return doesDirectoryExist(next) && found(next, i + 1)
+      }
+      return listEntries(dir).some((entry) => {
+        if (entry.startsWith('.') || !patterns[i].test(entry)) return false
+        const full = path.join(dir, entry)
+        return last ? !doesDirectoryExist(full) : doesDirectoryExist(full) && found(full, i + 1)
+      })
+    }
+    return found(opt.path, 0)
+  })
+}
+
+/**
+ * Stops a sync, before anything is written, whose local files hold none of
+ * the project's source language while a language of them is missing in the
+ * project (files in en-US, project in en): it would create that language
+ * and, finding no local source file, download everything instead of sending
+ * the local files. A source file without a language code is named with
+ * --reference-language-path-mask, so such a run goes on. An empty folder (a
+ * sync to download), target files of languages the project has and a run
+ * with --clean (which removes the local files first) go on too.
+ */
+const checkSourceLanguageIsLocal = (opt, localLanguages, missingRemotely) => {
+  if (missingRemotely.length === 0 || opt.referenceLanguagePathMask || opt.clean) return
+  const source = opt.referenceLanguage
+  const withFiles = languagesWithLocalFiles(opt, localLanguages)
+  const missing = withFiles.filter((l) => missingRemotely.indexOf(l) > -1)
+  if (missing.length === 0) return
+  // the source counts by its own files, also when --language or --languages names only target languages, and in
+  // the format's own extension, as the reader refuses another format's file; one .xcstrings file holds every
+  // language, so there the source counts as one of the local languages only
+  const sourceIsLocal = opt.format === 'xcstrings'
+    ? withFiles.indexOf(source) > -1
+    : languagesWithLocalFiles(opt, [source], [reversedFileExtensionsMap[opt.format]]).length > 0
+  if (sourceIsLocal) return
+  // a source folder may still hold another format's file: it is not named as a language of the local files
+  const found = withFiles.filter((l) => l !== source)
+  const list = (lngs) => lngs.map((l) => `"${l}"`).join(', ')
+  const them = list(missing)
+  const one = missing.length === 1
+  throw new Error([
+    `Stopped before any change: the local files are in ${list(found)}, ${found.length === 1 ? 'not' : 'none of them'} in this project's source language "${source}", and ${them} ${one ? 'is' : 'are'} not in the project.`,
+    `A sync would try to add ${them} to the project next to "${source}" and find no local file in "${source}" to send. Either:`,
+    `- rename the folder or file of your source files to "${source}",`,
+    '- or, if your source files have no language code (such as values/strings.xml or messages.properties), name them with --reference-language-path-mask,',
+    `- or, if ${them} should be ${one ? 'a language' : 'languages'} of ${one ? 'its' : 'their'} own, add ${one ? 'it' : 'them'} in the project settings first,`,
+    'then sync again.'
+  ].join('\n'))
+}
+
+/**
  * Bootstraps the remote languages of a project that has none yet by creating
  * the locally intended languages (the server authorizes: admin keys always;
  * any write-capable key while the project is still empty), then waits for the
@@ -831,7 +906,9 @@ async function continueToSync (opt) {
   // server decides whether the key may (admin always; write-capable keys
   // while the project is empty). On rejection we warn instead of silently
   // ignoring the local files (the pre-existing behavior).
-  const missingRemotely = discoverLocalLanguages(opt, remoteLanguages).filter((l) => remoteLanguages.indexOf(l) < 0)
+  const localLanguages = discoverLocalLanguages(opt, remoteLanguages)
+  const missingRemotely = localLanguages.filter((l) => remoteLanguages.indexOf(l) < 0)
+  checkSourceLanguageIsLocal(opt, localLanguages, missingRemotely)
   if (missingRemotely.length > 0) {
     if (opt.apiKey && !opt.dry) {
       const created = []

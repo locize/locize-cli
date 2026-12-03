@@ -7,6 +7,11 @@ export const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // a code, also as Android writes a script or a longer tag (values-b+sr+Latn)
 const lngPattern = `(?:(?:${lngCodes.map(esc).join('|')})(?:[-_][\\w-]+)?|b\\+[a-z]{2,3}(?:\\+[a-z0-9]+)*)`
 
+// one segment of a path mask as a pattern: {{namespace}} stands for any name, {{language}} for languagePattern
+// (also sync.js, languagesWithLocalFiles)
+export const maskSegmentPattern = (segment, L, N, languagePattern) =>
+  segment.split(L).map((part) => part.split(N).map(esc).join('.+')).join(languagePattern)
+
 // --clean removes what the path mask writes into --path and nothing else:
 // leading static mask folders are entered, then only the entries the next
 // mask segment can produce go (a {{language}} matches known language codes).
@@ -32,7 +37,7 @@ export default function cleanPath (opt) {
     }
   }
 
-  let pattern = segments[i].split(L).map((part) => part.split(N).map(esc).join('.+')).join(lngPattern)
+  let pattern = maskSegmentPattern(segments[i], L, N, lngPattern)
   if (i === segments.length - 1) pattern += esc(reversedFileExtensionsMap[opt.format])
   const re = new RegExp(`^${pattern}$`, 'i')
   fs.readdirSync(dir)

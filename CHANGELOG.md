@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## Unreleased
+
+- `sync` stops before it changes anything when no local file is in the
+  project's source language and a language of the local files is not in the
+  project (files in `en-US`, project in `en`), also with `--dry true`. Before,
+  it added that language to the project and, finding no local source file,
+  downloaded the project's translations instead of sending the local files.
+  The message names the way out: rename the source files to the project's
+  code, name source files without a code with `--reference-language-path-mask`,
+  or add the language in the project settings first. An empty folder (a sync
+  to download), target files of languages the project has and a run with
+  `--clean true` are synced as before.
+
 ## [12.13.0](https://github.com/locize/locize-cli/compare/v12.12.2...v12.13.0) - 2026-12-02
 
 - `sync`, `download` and `save-missing` take `--reference-language-path-mask`:
