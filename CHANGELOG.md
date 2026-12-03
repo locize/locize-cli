@@ -5,8 +5,19 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
-## Unreleased
+## [12.13.2](https://github.com/locize/locize-cli/compare/v12.13.1...v12.13.2) - 2026-12-03
 
+- security: update `gettext-converter` to 1.4.2. Converting a `.po` file wrote
+  onto `Object.prototype` or onto a built-in function that every object shares,
+  for some key names: when writing one (`download`, `sync` and `format` with
+  `--format po`) for a key whose context is named `__proto__` (the key and
+  `__proto__` joined by the context separator) or whose plural form belongs to
+  a key named `__proto__`, `constructor`, `toString` or `valueOf`, and when
+  reading one (`sync`, `save-missing` and `format`) for a msgid such as
+  `toString##x`. A project with such a key, or a `.po` file with such a msgid,
+  polluted the process of the CLI. The dependency is pinned exactly, so this
+  bump is needed to pick the fix up. `android-string-resource` is updated to
+  2.5.1 for the Android item below.
 - `.po` files: a msgid named `constructor` or `prototype`, or with one of them
   as a segment (`a##constructor`), is read as any other key. Before, it was
   left out, so `sync` did not send it and removed it from the project where

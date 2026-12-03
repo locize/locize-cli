@@ -253,8 +253,8 @@ describe('convertToFlatFormat', () => {
     expect(result).toEqual({ Open: 'Öffnen (ohne)', 'Open\u0004menu': 'Öffnen', 'Open\u0004door state': 'Offen' })
   })
 
-  // gettext-converter 1.4.1 leaves out a msgid named constructor or prototype (src/builtinKeys.js keeps it, 2026-12-03):
-  // a sync that does not read it removes the key from the project
+  // gettext-converter 1.4.1 left out a msgid named constructor or prototype, 1.4.2 keeps it (2026-12-03): a sync that
+  // does not read it removes the key from the project
   it('reads .po entries named constructor or prototype, with their fuzzy mark, and still leaves out __proto__', async () => {
     const po = Buffer.from([
       'msgid ""', 'msgstr ""', '"Content-Type: text/plain; charset=UTF-8\\n"', '',
@@ -271,8 +271,8 @@ describe('convertToFlatFormat', () => {
     expect(({}).never).toBeUndefined()
   })
 
-  // android-string-resource 2.5.0 throws on a <string> named like a property every object has (src/builtinKeys.js,
-  // 2026-12-03): "valueOf.indexOf is not a function"
+  // android-string-resource 2.5.0 threw on a <string> named like a property every object has, 2.5.1 reads it
+  // (2026-12-03): "valueOf.indexOf is not a function"
   it('reads android strings named toString, constructor or valueOf', async () => {
     const xml = '<resources>\n  <string name="toString">Text</string> <!-- the comment -->\n  <string name="constructor">Konstruktor</string>\n  <string name="valueOf" translatable="false">Wert</string>\n  <string name="title">Titel</string>\n</resources>\n'
     expect(await convertToFlatFormat({ format: 'android' }, Buffer.from(xml), 'de')).toEqual({

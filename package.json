@@ -27,7 +27,7 @@
   "dependencies": {
     "@donedeal0/superdiff": "4.3.2",
     "@js.properties/properties": "0.5.4",
-    "android-string-resource": "2.5.0",
+    "android-string-resource": "2.5.1",
     "cacheable-lookup": "6.1.0",
     "colors": "1.4.0",
     "commander": "14.0.3",
@@ -35,7 +35,7 @@
     "fast-csv": "5.0.8",
     "flat": "5.0.2",
     "fluent_conv": "3.3.4",
-    "gettext-converter": "1.4.1",
+    "gettext-converter": "1.4.2",
     "https-proxy-agent": "7.0.6",
     "ini": "6.0.0",
     "laravelphp": "2.0.7",

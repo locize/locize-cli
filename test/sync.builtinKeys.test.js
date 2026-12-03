@@ -110,8 +110,9 @@ describe('sync with keys named like built-in properties', () => {
   })
 })
 
-// the readers of .po and android files left out a msgid constructor and threw on a string toString (2026-12-03,
-// src/builtinKeys.js): a sync sent no such key, and removed it from the project where the project had it
+// the readers of .po and android files left out a msgid constructor (gettext-converter 1.4.1) and threw on a string
+// toString (android-string-resource 2.5.0), fixed in 1.4.2 and 2.5.1 (2026-12-03): a sync sent no such key, and removed
+// it from the project where the project had it
 describe('sync reading keys named like built-in properties from .po and android files', () => {
   let dir, origFetch
   beforeEach(() => {
