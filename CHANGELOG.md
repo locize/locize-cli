@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
-## Unreleased
+## [12.13.1](https://github.com/locize/locize-cli/compare/v12.13.0...v12.13.1) - 2026-12-03
 
 - `sync` stops before it changes anything when no local file is in the
   project's source language and a language of the local files is not in the
