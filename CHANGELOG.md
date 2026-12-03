@@ -19,6 +19,16 @@ Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
   `constructor`, `valueOf`) as not found when the namespace has no such key,
   alone or in a comma separated list. Before, it printed the inherited
   function, and a list of such keys did not fail.
+- `--namespace` (one name or a comma separated list) with `--unpublished` or
+  `--overridden-only` no longer makes `sync` and `download` ask for a namespace
+  named like a built-in property (`constructor`, `toString`) that the project
+  does not have. Before, they requested it anyway.
+- A namespace named like a built-in property (`constructor`, `toString`,
+  `valueOf`) is handled as any other by `sync` and `download`. Before,
+  `--format xcstrings` stopped with "... .push is not a function", `--format
+  android` with "Cannot read properties of undefined (reading 'filter')", and
+  `download --skip-empty false` left out the empty file of such a namespace for
+  a language that lacks it.
 
 ## [12.13.1](https://github.com/locize/locize-cli/compare/v12.13.0...v12.13.1) - 2026-12-03
 

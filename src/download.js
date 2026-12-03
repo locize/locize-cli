@@ -38,11 +38,12 @@ async function handleDownload (opt, url, err, res, downloads) {
   }
 
   if (opt.format === 'xcstrings') {
-    const downloadsByNamespace = {}
+    // no prototype: a namespace (or version) named constructor or toString is its own entry, not the built-in
+    const downloadsByNamespace = Object.create(null)
     downloads.forEach((download) => {
       const { version, namespace } = parseDownloadKey(download.key)
       opt.isPrivate = download.isPrivate
-      downloadsByNamespace[version] = downloadsByNamespace[version] || {}
+      downloadsByNamespace[version] = downloadsByNamespace[version] || Object.create(null)
       downloadsByNamespace[version][namespace] = downloadsByNamespace[version][namespace] || []
       downloadsByNamespace[version][namespace].push(download)
     })
@@ -116,7 +117,7 @@ async function handlePull (opt, toDownload) {
   const url = opt.apiEndpoint + '/pull/' + opt.projectId + '/' + opt.version
 
   if (opt.format === 'xcstrings') {
-    const downloadsByNamespace = {}
+    const downloadsByNamespace = Object.create(null) // no prototype, as in handleDownload
     toDownload.forEach((download) => {
       const { namespace } = download
       downloadsByNamespace[namespace] = downloadsByNamespace[namespace] || []
@@ -197,12 +198,13 @@ const filterDownloads = (opt, downloads) => {
   if (downloads.length < 1) return downloads
 
   const allNamespaces = []
-  const downloadMap = {}
+  // no prototype: a language lacks a namespace named constructor or toString unless it lists one, as any other
+  const downloadMap = Object.create(null)
   downloads.forEach((d) => {
     const { projectId: p, version: v, language: l, namespace: n } = parseDownloadKey(d.key)
-    downloadMap[p] = downloadMap[p] || {}
-    downloadMap[p][v] = downloadMap[p][v] || {}
-    downloadMap[p][v][l] = downloadMap[p][v][l] || {}
+    downloadMap[p] = downloadMap[p] || Object.create(null)
+    downloadMap[p][v] = downloadMap[p][v] || Object.create(null)
+    downloadMap[p][v][l] = downloadMap[p][v][l] || Object.create(null)
     downloadMap[p][v][l][n] = d
     if (allNamespaces.indexOf(n) < 0) allNamespaces.push(n)
   })
@@ -284,15 +286,18 @@ async function continueToDownload (opt) {
   const toDownload = []
   const lngsToCheck = opt.language ? [opt.language] : Object.keys(stats[opt.version])
   lngsToCheck.forEach((l) => {
+    // the stats of a namespace as an own property: constructor or toString is no namespace of the project's just
+    // because every object has one
+    const statsOf = (n) => Object.hasOwn(stats[opt.version][l], n) ? stats[opt.version][l][n] : undefined
     if (opt.namespaces) {
       opt.namespaces.forEach((n) => {
-        if (!stats[opt.version][l][n]) return
-        if (opt.skipEmpty && stats[opt.version][l][n].segmentsTranslated === 0) return
+        if (!statsOf(n)) return
+        if (opt.skipEmpty && statsOf(n).segmentsTranslated === 0) return
         toDownload.push({ language: l, namespace: n })
       })
     } else if (opt.namespace) {
-      if (!stats[opt.version][l][opt.namespace]) return
-      if (opt.skipEmpty && stats[opt.version][l][opt.namespace].segmentsTranslated === 0) return
+      if (!statsOf(opt.namespace)) return
+      if (opt.skipEmpty && statsOf(opt.namespace).segmentsTranslated === 0) return
       toDownload.push({ language: l, namespace: opt.namespace })
     } else {
       Object.keys(stats[opt.version][l]).forEach((n) => {

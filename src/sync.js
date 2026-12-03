@@ -255,10 +255,13 @@ async function getDownloads (opt) {
     const toDownload = []
     const lngsToCheck = opt.language ? [opt.language] : (opt.languages && opt.languages.length > 0) ? opt.languages : Object.keys(stats[opt.version])
     lngsToCheck.forEach((l) => {
+      // the stats of a namespace as an own property: constructor or toString is no namespace of the project's just
+      // because every object has one
+      const statsOf = (n) => ownValue(stats[opt.version][l], n)
       if (opt.namespaces) {
         opt.namespaces.forEach((n) => {
-          if (!stats[opt.version][l][n]) return
-          if (opt.skipEmpty && stats[opt.version][l][n].segmentsTranslated === 0) return
+          if (!statsOf(n)) return
+          if (opt.skipEmpty && statsOf(n).segmentsTranslated === 0) return
           toDownload.push({
             url: `${opt.apiEndpoint}/${opt.projectId}/${opt.version}/${l}/${n}`,
             key: `${opt.projectId}/${opt.version}/${l}/${n}`,
@@ -267,8 +270,8 @@ async function getDownloads (opt) {
           })
         })
       } else if (opt.namespace) {
-        if (!stats[opt.version][l][opt.namespace]) return
-        if (opt.skipEmpty && stats[opt.version][l][opt.namespace].segmentsTranslated === 0) return
+        if (!statsOf(opt.namespace)) return
+        if (opt.skipEmpty && statsOf(opt.namespace).segmentsTranslated === 0) return
         toDownload.push({
           url: `${opt.apiEndpoint}/${opt.projectId}/${opt.version}/${l}/${opt.namespace}`,
           key: `${opt.projectId}/${opt.version}/${l}/${opt.namespace}`,
@@ -315,7 +318,8 @@ async function downloadAll (opt, remoteLanguages, omitRef = false, manipulate) {
   }
 
   if (opt.format === 'xcstrings') { // 1 file per namespace including all languages
-    const downloadsByNamespace = {}
+    // no prototype: a namespace named constructor or toString is a namespace of its own, not the built-in
+    const downloadsByNamespace = Object.create(null)
     downloads.forEach((download) => {
       const { namespace } = parseDownloadKey(download.key)
       downloadsByNamespace[namespace] = downloadsByNamespace[namespace] || []

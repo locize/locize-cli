@@ -24,7 +24,7 @@ const readFile = (file) => {
  */
 export const readUntranslatable = (opt, namespaces) => {
   if (opt.format !== 'android') return
-  opt.androidUntranslatable = opt.androidUntranslatable || {}
+  opt.androidUntranslatable = opt.androidUntranslatable || Object.create(null) // by namespace, which may be named constructor
   const sourceLng = opt.projectReferenceLanguage || opt.referenceLanguage
   namespaces.forEach((namespace) => {
     const found = readFile(path.join(opt.path, fillPathMask(opt, sourceLng, namespace) + reversedFileExtensionsMap[opt.format]))

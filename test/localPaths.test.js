@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { toAndroidCode, fromAndroidCode, toLocalCode, fromLocalCode, pathMaskFor, fillPathMask, checkReferenceLanguagePathMask } from '../src/localPaths.js'
-import { readUntranslatable, untranslatableOptions } from '../src/androidUntranslatable.js'
+import { readUntranslatable, untranslatableOptions, withoutUntranslatable } from '../src/androidUntranslatable.js'
 
 describe('localPaths', () => {
   it('maps Locize codes to Android resource qualifiers and back', () => {
@@ -71,6 +71,25 @@ describe('androidUntranslatable', () => {
       readUntranslatable(opt, ['strings']) // a later read finds no file and keeps the first
       expect(untranslatableOptions(opt, 'strings', 'en', source).untranslatable.resources.map((r) => r.name)).toEqual(['app_name'])
       expect(untranslatableOptions(opt, 'strings', 'de', path.join(dir, 'values-de', 'strings.xml')).drop.map((r) => r.name)).toEqual(['app_name'])
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  // the namespaces are kept by name: constructor or toString is a namespace of its own, with no source file of it
+  // unless there is one (it was Object, and `found.resources` of it crashed sync and download)
+  it('keeps the untranslatable strings of a namespace named like a built-in property apart', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'locize-untranslatable-'))
+    try {
+      const opt = { format: 'android', path: dir, pathMask: path.join('values-{{language}}', '{{namespace}}'), referenceLanguagePathMask: path.join('values', '{{namespace}}'), referenceLanguage: 'en' }
+      fs.mkdirSync(path.join(dir, 'values'))
+      fs.writeFileSync(path.join(dir, 'values', 'constructor.xml'), xml)
+      readUntranslatable(opt, ['constructor', 'toString'])
+      const content = () => ({ hello: { value: 'Hallo' }, app_name: { value: 'Meine App' } })
+      expect(Object.keys(withoutUntranslatable(opt, 'constructor', content()))).toEqual(['hello'])
+      expect(Object.keys(withoutUntranslatable(opt, 'toString', content()))).toEqual(['hello', 'app_name'])
+      expect(untranslatableOptions(opt, 'toString', 'de', path.join(dir, 'values-de', 'toString.xml'))).toBe(undefined)
+      expect(untranslatableOptions(opt, 'valueOf', 'de', path.join(dir, 'values-de', 'valueOf.xml'))).toBe(undefined)
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }
