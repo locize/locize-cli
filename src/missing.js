@@ -19,8 +19,10 @@ export const compareNamespace = (local, remote) => {
   local = local || {}
   remote = remote || {}
   Object.keys(local).forEach((k) => {
-    if (remote[k] === '' && local[k] === '') return
-    if (!remote[k]) {
+    // an own property only, as in sync.js's compareNamespace: a key toString the project lacks is missing there
+    const r = Object.hasOwn(remote, k) ? remote[k] : undefined
+    if (r === '' && local[k] === '') return
+    if (!r) {
       diff.toAdd.push(k)
     }
   })

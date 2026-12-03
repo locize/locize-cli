@@ -63,4 +63,12 @@ describe('missing (fetch-only mock)', () => {
     const diff = compareNamespace(local, remote)
     expect(diff.toAdd).toEqual(['b'])
   })
+
+  // the project's side is read as own properties only (2026-12-03, as test/sync.builtinKeys.test.js)
+  it('compareNamespace returns a key named like a built-in property the project lacks', () => {
+    const { compareNamespace } = missingModule
+    const names = ['toString', 'constructor', 'valueOf', 'hasOwnProperty']
+    const local = Object.fromEntries(['title', ...names].map((n) => [n, n]))
+    expect(compareNamespace(local, { title: 'title', toString: '' }).toAdd).toEqual(names)
+  })
 })

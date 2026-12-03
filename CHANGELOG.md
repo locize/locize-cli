@@ -21,6 +21,11 @@ Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
   `--overridden-only true` writes the catalog as a JSON object, as the
   published path does; since 9.0.1 (`--overridden-only` since 10.2.0) it wrote
   the whole catalog as one quoted string.
+- `sync` and `save-missing` send a key named like a built-in property
+  (`toString`, `constructor`, `valueOf`) that the project lacks, and `sync`
+  removes one that only the project has (with `--skip-delete true` it leaves
+  that key out of the local file), as any other key; before, the comparison
+  read the inherited property and left such a key alone.
 - update locize-xcstrings to 2.0.1: `download --format xcstrings` keeps a key
   named like a built-in property (`toString`, `constructor`), which it dropped
   before, and reading a `.xcstrings` file no longer writes onto

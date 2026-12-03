@@ -67,7 +67,11 @@ const getDirectories = (srcpath) => {
   })
 }
 
-const compareNamespace = (local, remote, lastModifiedLocal, lastModifiedRemote) => {
+// the other side's value is read as an own property only: a key toString or constructor that one side lacked read the
+// inherited function, so a plain sync neither added nor removed it (2026-12-03; the copy in missing.js likewise)
+const ownValue = (obj, k) => Object.hasOwn(obj, k) ? obj[k] : undefined
+
+export const compareNamespace = (local, remote, lastModifiedLocal, lastModifiedRemote) => {
   const wasLastChangedRemote = lastModifiedLocal && lastModifiedRemote && lastModifiedLocal.getTime() < lastModifiedRemote.getTime()
   const diff = {
     toAdd: [],
@@ -80,8 +84,10 @@ const compareNamespace = (local, remote, lastModifiedLocal, lastModifiedRemote) 
   local = local || {}
   remote = remote || {}
   Object.keys(local).forEach((k) => {
-    if (remote[k] === '' && local[k] === '') return
-    if (!remote[k]) {
+    const l = local[k]
+    const r = ownValue(remote, k)
+    if (r === '' && l === '') return
+    if (!r) {
       if (wasLastChangedRemote) {
         diff.toRemoveLocally.push(k) // will download later
       } else {
@@ -89,9 +95,9 @@ const compareNamespace = (local, remote, lastModifiedLocal, lastModifiedRemote) 
       }
     }
     if (
-      remote[k] && (
-        (typeof local[k] === 'object' && local[k] && local[k].value && remote[k] !== local[k].value) ||
-        (typeof local[k] !== 'object' && remote[k] !== local[k])
+      r && (
+        (typeof l === 'object' && l && l.value && r !== l.value) ||
+        (typeof l !== 'object' && r !== l)
       )
     ) {
       if (wasLastChangedRemote) {
@@ -102,8 +108,9 @@ const compareNamespace = (local, remote, lastModifiedLocal, lastModifiedRemote) 
     }
   })
   Object.keys(remote).forEach((k) => {
-    if (local[k] === '' && remote[k] === '') return
-    if (!local[k]) {
+    const l = ownValue(local, k)
+    if (l === '' && remote[k] === '') return
+    if (!l) {
       if (wasLastChangedRemote) {
         diff.toAddLocally.push(k) // will download later
       } else {
