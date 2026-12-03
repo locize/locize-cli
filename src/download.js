@@ -139,8 +139,9 @@ async function handlePull (opt, toDownload) {
         locizeData.resources[language] = nsData
       })
       try {
-        const result = xcstrings.locize2xcstrings(locizeData)
-        const converted = JSON.stringify(result, null, 2)
+        // the catalog comes as text (locize-xcstrings 2.0.0 and later), written as is, as by handleDownload above and
+        // sync.js (downloadAll)
+        const converted = xcstrings.locize2xcstrings(locizeData)
         const filledMask = opt.pathMask.replace(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`, '').replace(`${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`, namespace) + reversedFileExtensionsMap[opt.format]
         const fileContent = (opt.format !== 'xlsx' && !converted.endsWith('\n')) ? (converted + '\n') : converted
         mkdirp.sync(path.dirname(path.join(opt.path, filledMask)))

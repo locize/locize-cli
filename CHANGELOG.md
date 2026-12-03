@@ -17,6 +17,10 @@ Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
   or add the language in the project settings first. An empty folder (a sync
   to download), target files of languages the project has and a run with
   `--clean true` are synced as before.
+- `download --format xcstrings` with `--unpublished true` or
+  `--overridden-only true` writes the catalog as a JSON object, as the
+  published path does; since 9.0.1 (`--overridden-only` since 10.2.0) it wrote
+  the whole catalog as one quoted string.
 - update locize-xcstrings to 2.0.1: `download --format xcstrings` keeps a key
   named like a built-in property (`toString`, `constructor`), which it dropped
   before, and reading a `.xcstrings` file no longer writes onto
