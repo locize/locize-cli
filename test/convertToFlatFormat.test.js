@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import convertToFlatFormat from '../src/convertToFlatFormat.js'
+import convertToFlatFormat, { NEEDS_REVIEW_KEYS } from '../src/convertToFlatFormat.js'
 import convertToDesiredFormat from '../src/convertToDesiredFormat.js'
 import tmexchange from 'tmexchange'
 import xlsx from '../src/vendor/xlsx/xlsx.mjs'
@@ -251,5 +251,41 @@ describe('convertToFlatFormat', () => {
     const result = await convertToFlatFormat({ format: 'po' }, po)
     // plain strings: only sync adds the msgctxt as context (to keys it creates), migrate sends none
     expect(result).toEqual({ Open: 'Öffnen (ohne)', 'Open\u0004menu': 'Öffnen', 'Open\u0004door state': 'Offen' })
+  })
+
+  // gettext-converter 1.4.1 leaves out a msgid named constructor or prototype (src/builtinKeys.js keeps it, 2026-12-03):
+  // a sync that does not read it removes the key from the project
+  it('reads .po entries named constructor or prototype, with their fuzzy mark, and still leaves out __proto__', async () => {
+    const po = Buffer.from([
+      'msgid ""', 'msgstr ""', '"Content-Type: text/plain; charset=UTF-8\\n"', '',
+      'msgid "constructor"', 'msgstr "Konstruktor"', '',
+      '#, fuzzy', 'msgid "prototype"', 'msgstr "Prototyp"', '',
+      'msgid "__proto__"', 'msgstr "never"', '',
+      'msgid "title"', 'msgstr "Titel"', ''
+    ].join('\n'))
+    for (const format of ['po', 'po_i18next']) {
+      const result = await convertToFlatFormat({ format }, po, 'de')
+      expect(result).toEqual({ constructor: 'Konstruktor', prototype: 'Prototyp', title: 'Titel' })
+      expect(result[NEEDS_REVIEW_KEYS]).toEqual(new Set(['prototype']))
+    }
+    expect(({}).never).toBeUndefined()
+  })
+
+  // android-string-resource 2.5.0 throws on a <string> named like a property every object has (src/builtinKeys.js,
+  // 2026-12-03): "valueOf.indexOf is not a function"
+  it('reads android strings named toString, constructor or valueOf', async () => {
+    const xml = '<resources>\n  <string name="toString">Text</string> <!-- the comment -->\n  <string name="constructor">Konstruktor</string>\n  <string name="valueOf" translatable="false">Wert</string>\n  <string name="title">Titel</string>\n</resources>\n'
+    expect(await convertToFlatFormat({ format: 'android' }, Buffer.from(xml), 'de')).toEqual({
+      toString: { value: 'Text', context: { text: 'the comment' } },
+      constructor: { value: 'Konstruktor' },
+      valueOf: { value: 'Wert' },
+      title: { value: 'Titel' }
+    })
+    // what a sync reads: the strings marked translatable="false" stay out of the project
+    expect(await convertToFlatFormat({ format: 'android', skipUntranslatable: true }, Buffer.from(xml), 'de')).toEqual({
+      toString: { value: 'Text', context: { text: 'the comment' } },
+      constructor: { value: 'Konstruktor' },
+      title: { value: 'Titel' }
+    })
   })
 })

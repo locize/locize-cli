@@ -1,8 +1,6 @@
-import gettextConv from 'gettext-converter'
 import csv from 'fast-csv'
 import xlsx from './vendor/xlsx/xlsx.mjs'
 import yaml from 'yaml'
-import asr from 'android-string-resource'
 import stringsFile from 'strings-file'
 import xliff from 'xliff'
 import resx from 'resx'
@@ -14,6 +12,7 @@ import xcstrings from 'locize-xcstrings'
 import flatten from 'flat'
 import { prepareImport as prepareCombinedImport } from './combineSubkeyPreprocessor.js'
 import { GETTEXT_CTX_SEPARATOR } from './formats.js'
+import { po2i18next, asr2js } from './builtinKeys.js'
 
 // keys of "#, fuzzy" entries in a .po file, carried on the flat content as a
 // non-enumerable Set so the flat object itself stays a plain key/value map
@@ -90,7 +89,7 @@ const convertToFlatFormat = async (opt, data, lng) => {
   if (opt.format === 'po' || opt.format === 'gettext') {
     // msgid and msgctxt joined by U+0004 (GETTEXT_CTX_SEPARATOR): entries that differ only by
     // their context stay apart instead of merging into one key
-    return withNeedsReviewKeys(gettextConv.po2i18next(data.toString(), {
+    return withNeedsReviewKeys(po2i18next(data.toString(), {
       persistMsgIdPlural: true,
       ctxSeparator: GETTEXT_CTX_SEPARATOR,
       fuzzy: true
@@ -99,7 +98,7 @@ const convertToFlatFormat = async (opt, data, lng) => {
   if (opt.format === 'po_i18next' || opt.format === 'gettext_i18next') {
     const potxt = data.toString()
     const compatibilityJSON = /msgctxt "(zero|one|two|few|many|other)"/.test(potxt) && 'v4'
-    return withNeedsReviewKeys(gettextConv.po2i18next(potxt, { compatibilityJSON, fuzzy: true }))
+    return withNeedsReviewKeys(po2i18next(potxt, { compatibilityJSON, fuzzy: true }))
   }
   if (opt.format === 'csv') {
     // CRLF => LF
@@ -158,7 +157,7 @@ const convertToFlatFormat = async (opt, data, lng) => {
   }
   if (opt.format === 'android') {
     // skipUntranslatable: a sync never sends a translatable="false" string (sync.js keeps it in the source file)
-    const res = await asr.asr2js(data.toString(), { comment: 'right', skipUntranslatable: !!opt.skipUntranslatable })
+    const res = await asr2js(data.toString(), { comment: 'right', skipUntranslatable: !!opt.skipUntranslatable })
     Object.keys(res).forEach((k) => {
       if (res[k] !== 'string' && typeof res[k].comment === 'string') {
         res[k] = {

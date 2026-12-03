@@ -109,3 +109,69 @@ describe('sync with keys named like built-in properties', () => {
     expect(await postsOfSync('toString', 'constructor')).toEqual(ordinary.replaceAll('"added"', '"toString"').replaceAll('"gone"', '"constructor"'))
   })
 })
+
+// the readers of .po and android files left out a msgid constructor and threw on a string toString (2026-12-03,
+// src/builtinKeys.js): a sync sent no such key, and removed it from the project where the project had it
+describe('sync reading keys named like built-in properties from .po and android files', () => {
+  let dir, origFetch
+  beforeEach(() => {
+    origFetch = global.fetch
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'locize-builtin-keys-formats-test-'))
+    vi.spyOn(global, 'setTimeout').mockImplementation((fn) => { fn(); return 0 })
+  })
+  afterEach(() => {
+    global.fetch = origFetch
+    vi.restoreAllMocks()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  const po = (...ids) => ['msgid ""', 'msgstr ""', '"Content-Type: text/plain; charset=UTF-8\\n"', '', ...ids.flatMap((id) => [`msgid "${id}"`, `msgstr "${id} text"`, ''])].join('\n')
+  const android = (...ids) => `<resources>\n${ids.map((id) => `  <string name="${id}">${id} text</string>`).join('\n')}\n</resources>\n`
+  const formats = [
+    ['po', 'constructor', po],
+    ['android', 'toString', android]
+  ]
+
+  // the posts of a sync of en/common.<ext>, which holds title and the named key, against a project that has `remote`
+  const postsOfSync = async (format, local, remote) => {
+    const posts = []
+    global.fetch = createFetchSimulator([
+      jsonHandler('/languages/', { en: { isReferenceLanguage: true } }),
+      jsonHandler('/download/', [{ key: 'pid/v1/en/common', url: 'http://api/pid/v1/en/common', size: 10 }]),
+      {
+        match: (url, options) => String(options.method).toLowerCase() === 'post',
+        response: async (url, options) => {
+          posts.push([url.replace('http://api', ''), JSON.parse(options.body)])
+          return { status: 200, headers: { get: () => 'application/json' }, json: async () => ({}) }
+        }
+      },
+      jsonHandler(/\/\/api\/pid\/v1\/en\/common$/, remote)
+    ])
+    fs.mkdirSync(path.join(dir, 'en'))
+    fs.writeFileSync(path.join(dir, 'en', `common.${format === 'po' ? 'po' : 'xml'}`), local)
+    await sync({
+      apiEndpoint: 'http://api',
+      apiKey: 'key',
+      projectId: 'pid',
+      version: 'v1',
+      path: dir,
+      format,
+      pathMask: `{{language}}${path.sep}{{namespace}}`,
+      pathMaskInterpolationPrefix: '{{',
+      pathMaskInterpolationSuffix: '}}'
+    })
+    return posts
+  }
+
+  it.each(formats)('sends a key the project lacks (%s file, key %s)', async (format, name, file) => {
+    const posts = await postsOfSync(format, file('title', name), { title: 'title text' })
+    expect(posts).toEqual([['/update/pid/v1/en/common', { [name]: format === 'android' ? { value: `${name} text` } : `${name} text` }]])
+  })
+
+  it.each(formats)('keeps a key the project has, and removes only the one the file lacks (%s file, key %s)', async (format, name, file) => {
+    const posts = await postsOfSync(format, file('title', name), { title: 'title text', [name]: `${name} text`, gone: 'gone text' })
+    // a removal in the reference language goes to every language, so more than one post
+    expect(posts.length).toBeGreaterThan(0)
+    posts.forEach((post) => expect(post).toEqual(['/update/pid/v1/en/common', { gone: null }]))
+  })
+})

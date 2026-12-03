@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## Unreleased
+
+- `.po` files: a msgid named `constructor` or `prototype`, or with one of them
+  as a segment (`a##constructor`), is read as any other key. Before, it was
+  left out, so `sync` did not send it and removed it from the project where
+  the project had it. A msgid named `__proto__` stays out.
+- Android: a `<string>` named like a property every object has (`toString`,
+  `constructor`, `valueOf`, `hasOwnProperty`, ...) is read. Before, a file with
+  one of them stopped `sync`, `save-missing` and `format` with "Invalid content
+  for "android" format! ... valueOf.indexOf is not a function".
+
 ## [12.13.1](https://github.com/locize/locize-cli/compare/v12.13.0...v12.13.1) - 2026-12-03
 
 - `sync` stops before it changes anything when no local file is in the
