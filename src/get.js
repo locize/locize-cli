@@ -29,7 +29,8 @@ const get = async (opt) => {
     console.error(colors.red(res.statusText + ' (' + res.status + ')'))
     throw new Error(res.statusText + ' (' + res.status + ')')
   }
-  const flatObj = flatten(ignore404 ? {} : obj)
+  // no prototype: every object has a toString and a constructor, and neither is a key of the namespace
+  const flatObj = Object.assign(Object.create(null), flatten(ignore404 ? {} : obj))
   if (opt.key) {
     if (!flatObj[opt.key]) {
       console.error(colors.red(`${opt.key} not found in ${opt.version}/${opt.language}/${opt.namespace} => ${JSON.stringify(obj, null, 2)}`))
@@ -38,8 +39,8 @@ const get = async (opt) => {
     console.log(flatObj[opt.key])
   }
   if (opt.keys) {
-    const ret = {}
-    const retWitAllKeys = {}
+    const ret = Object.create(null)
+    const retWitAllKeys = Object.create(null)
     opt.keys.forEach((k) => {
       if (flatObj[k] !== undefined) {
         ret[k] = flatObj[k]

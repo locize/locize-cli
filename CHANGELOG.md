@@ -15,6 +15,10 @@ Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
   `constructor`, `valueOf`, `hasOwnProperty`, ...) is read. Before, a file with
   one of them stopped `sync`, `save-missing` and `format` with "Invalid content
   for "android" format! ... valueOf.indexOf is not a function".
+- `get` reports a key named like a built-in property (`toString`,
+  `constructor`, `valueOf`) as not found when the namespace has no such key,
+  alone or in a comma separated list. Before, it printed the inherited
+  function, and a list of such keys did not fail.
 
 ## [12.13.1](https://github.com/locize/locize-cli/compare/v12.13.0...v12.13.1) - 2026-12-03
 
