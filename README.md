@@ -106,7 +106,7 @@ locize get common title
 
 ## Download current published files
 
-*The CLI will use the normal [API](https://www.locize.com/docs/api) endpoints to download the translations, so normal download charges etc. will occur.*
+*The CLI will use the normal [API](https://www.locize.com/docs/integration/api) endpoints to download the translations, so normal download charges etc. will occur.*
 
 ### Step 1: execute
 
@@ -147,9 +147,9 @@ There's also a [GitHub Action](https://github.com/marketplace/actions/locize-dow
 By using the sync command, you can keep your existing code setup and synchronize the translations with Locize.
 An example on how this could look like can be seen in [this tutorial](https://github.com/locize/react-tutorial#step-1---keep-existing-code-setup-but-synchronize-with-locize).
 
-**⚠️ Since the remote source are the published translations, make sure the desired version is set to auto publish mode. Alternatively use the `--unpublished true` argument (these requests count as [private downloads](https://www.locize.com/docs/api#fetch-filter-the-unpublished-namespace-resources): included from the Growth plan on, refused with a 403 on Free, Starter and Starter-Plus). ⚠️**
+**⚠️ Since the remote source are the published translations, make sure the desired version is set to auto publish mode. Alternatively use the `--unpublished true` argument (these requests count as [private downloads](https://www.locize.com/docs/integration/api#fetchfilter-the-unpublished-namespace-resources): included from the Growth plan on, refused with a 403 on Free, Starter and Starter-Plus). ⚠️**
 
-*The CLI will use the normal [API](https://www.locize.com/docs/api) endpoints, so normal modification and download charges etc. will occur.*
+*The CLI will use the normal [API](https://www.locize.com/docs/integration/api) endpoints, so normal modification and download charges etc. will occur.*
 
 *If you need to change or remove multiple keys, please do NOT execute the sync command after each individual key change, but make the changes all together and then execute the sync command once.*
 
@@ -233,7 +233,7 @@ Navigate to your Locize project and check the results => [www.locize.app](https:
 
 ## Push missing keys to Locize from your repository (or any other local directory)
 This is useful, when i.e. using [i18next-scanner](https://github.com/i18next/i18next-scanner), like described [here](https://github.com/locize/i18next-locize-backend/issues/315#issuecomment-586967039).
-The save-missing command uses the [missing API](https://www.locize.com/docs/api#missing-translations) and the sync command uses the [update API](https://www.locize.com/docs/api#update-remove-translations).
+The save-missing command uses the [missing API](https://www.locize.com/docs/integration/api#missing-translations) and the sync command uses the [update API](https://www.locize.com/docs/integration/api#update-or-remove-translations).
 So, if you want to save new keys (that does not exist in Locize), the save-missing command is the better choice.
 Doing so, you can then for example make use of the “created by missing API" filter in the Locize UI.
 Also, using this save-missing command does not generate extra modification costs.
@@ -283,7 +283,7 @@ Navigate to your Locize project and check the results => [www.locize.app](https:
 
 ## Copy version
 
-*It uses this [API endpoint](https://www.locize.com/docs/api#copy-version) and it's the same behavior like [overwriting](https://github.com/more/versioning#a-overwrite-with-data-from) via the UI.*
+*It uses this [API endpoint](https://www.locize.com/docs/integration/api#copy-all-translations-from-one-version-to-another) and it's the same behavior like [overwriting](https://www.locize.com/docs/versioning#overwrite-or-copy) via the UI.*
 
 ### Step 1: execute
 
@@ -308,7 +308,7 @@ locize publish-version --api-key my-api-key-d9de-4f55-9855-a9ef0ed44672 --projec
 
 ## Delete version
 
-*It uses this [API endpoint](https://www.locize.com/docs/api#remove-version).*
+*It uses this [API endpoint](https://www.locize.com/docs/integration/api#remove-a-version).*
 
 ### Step 1: execute
 
