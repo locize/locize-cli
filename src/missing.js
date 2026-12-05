@@ -8,7 +8,7 @@ import parseLocalLanguages from './parseLocalLanguages.js'
 import getRemoteNamespace from './getRemoteNamespace.js'
 import os from 'node:os'
 import mapLimit from './mapLimit.js'
-import { checkReferenceLanguagePathMask } from './localPaths.js'
+import { checkReferenceLanguagePathMask, useLocalSeparators } from './localPaths.js'
 
 const reversedFileExtensionsMap = formats.reversedFileExtensionsMap
 
@@ -133,6 +133,7 @@ const missing = async (opt) => {
   opt.pathMaskInterpolationPrefix = opt.pathMaskInterpolationPrefix || '{{'
   opt.pathMaskInterpolationSuffix = opt.pathMaskInterpolationSuffix || '}}'
   opt.pathMask = opt.pathMask || `${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}${path.sep}${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`
+  useLocalSeparators(opt)
   opt.languageFolderPrefix = opt.languageFolderPrefix || ''
   opt.pathMask = opt.pathMask.replace(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`, `${opt.languageFolderPrefix}${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`)
   let remoteLanguages

@@ -15,7 +15,7 @@ import isValidUuid from './isValidUuid.js'
 import mapLimit from './mapLimit.js'
 import cleanPath from './cleanPath.js'
 import parseDownloadKey, { isWritableKey } from './parseDownloadKey.js'
-import { fillPathMask, toLocalCode } from './localPaths.js'
+import { fillPathMask, toLocalCode, useLocalSeparators } from './localPaths.js'
 import { readUntranslatable } from './androidUntranslatable.js'
 
 const reversedFileExtensionsMap = formats.reversedFileExtensionsMap
@@ -322,6 +322,7 @@ async function download (opt) {
   opt.pathMaskInterpolationPrefix = opt.pathMaskInterpolationPrefix || '{{'
   opt.pathMaskInterpolationSuffix = opt.pathMaskInterpolationSuffix || '}}'
   opt.pathMask = opt.pathMask || `${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}${path.sep}${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`
+  useLocalSeparators(opt)
   opt.pathMask = opt.pathMask.replace(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`, `${opt.languageFolderPrefix}${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`)
   if (opt.overriddenOnly) {
     opt.unpublished = true

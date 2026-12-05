@@ -48,6 +48,40 @@ describe('missing (fetch-only mock)', () => {
     fs.rmSync(tempDir, { recursive: true, force: true })
   })
 
+  it('reads the local files of a mask typed with / (as the docs write it), also on Windows', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'locize-missing-test-'))
+    fs.mkdirSync(path.join(tempDir, 'locales', 'en'), { recursive: true })
+    fs.writeFileSync(path.join(tempDir, 'locales', 'en', 'common.json'), JSON.stringify({ a: 'A', b: 'B' }))
+    const sent = []
+    global.fetch = createFetchSimulator([
+      jsonHandler('/languages/pid', { en: { isReferenceLanguage: true } }),
+      {
+        match: (url) => url.includes('/missing/pid/v1/en/common'),
+        response: async (url, options) => {
+          sent.push(JSON.parse(options.body))
+          return { status: 200, headers: { get: () => 'application/json' }, json: async () => ({}) }
+        }
+      },
+      jsonHandler('/pid/v1/en/common', { a: 'A' })
+    ])
+    try {
+      await missing({
+        format: 'json',
+        apiEndpoint: 'http://api',
+        apiKey: 'key',
+        projectId: 'pid',
+        version: 'v1',
+        path: tempDir,
+        pathMask: 'locales/{{language}}/{{namespace}}',
+        pathMaskInterpolationPrefix: '{{',
+        pathMaskInterpolationSuffix: '}}'
+      })
+      expect(sent).toEqual([{ b: 'B' }])
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
+
   it('compareNamespace returns keys to add', () => {
     const { compareNamespace } = missingModule
     const local = { a: 1, b: 2 }

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { toAndroidCode, fromAndroidCode, toLocalCode, fromLocalCode, pathMaskFor, fillPathMask, checkReferenceLanguagePathMask } from '../src/localPaths.js'
+import { toAndroidCode, fromAndroidCode, toLocalCode, fromLocalCode, pathMaskFor, fillPathMask, checkReferenceLanguagePathMask, toLocalSeparators, useLocalSeparators } from '../src/localPaths.js'
 import { readUntranslatable, untranslatableOptions, withoutUntranslatable } from '../src/androidUntranslatable.js'
 
 describe('localPaths', () => {
@@ -46,6 +46,22 @@ describe('localPaths', () => {
     expect(() => checkReferenceLanguagePathMask({ ...opt, namespaces: ['strings', 'errors'] })).not.toThrow()
     expect(() => checkReferenceLanguagePathMask({ ...opt, referenceLanguagePathMask: 'app-{{namespace}}' })).not.toThrow()
     expect(() => checkReferenceLanguagePathMask({ pathMask: '{{namespace}}_{{language}}' })).not.toThrow()
+  })
+
+  it('splits a mask typed with / by the local separator, so Windows finds the files', () => {
+    expect(toLocalSeparators('{{language}}/{{namespace}}', '\\')).toBe('{{language}}\\{{namespace}}')
+    expect(toLocalSeparators('locales/values-{{language}}/{{namespace}}', '\\')).toBe('locales\\values-{{language}}\\{{namespace}}')
+    // a \ is part of a name on macOS and Linux, a mask there stays as typed
+    expect(toLocalSeparators('{{language}}/{{namespace}}', '/')).toBe('{{language}}/{{namespace}}')
+    expect(toLocalSeparators('a\\{{namespace}}', '/')).toBe('a\\{{namespace}}')
+    expect(toLocalSeparators(undefined, '\\')).toBeUndefined()
+
+    const opt = { pathMask: '{{language}}/{{namespace}}', referenceLanguagePathMask: 'values/{{namespace}}' }
+    useLocalSeparators(opt)
+    expect(opt).toEqual({ pathMask: ['{{language}}', '{{namespace}}'].join(path.sep), referenceLanguagePathMask: ['values', '{{namespace}}'].join(path.sep) })
+    const noReference = { pathMask: '{{namespace}}' }
+    useLocalSeparators(noReference)
+    expect(noReference).toEqual({ pathMask: '{{namespace}}' })
   })
 })
 

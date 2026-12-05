@@ -1,4 +1,22 @@
+import path from 'node:path'
+
 const token = (opt, name) => `${opt.pathMaskInterpolationPrefix || '{{'}${name}${opt.pathMaskInterpolationSuffix || '}}'}`
+
+/**
+ * A path mask with the separator the local paths are split by (path.sep).
+ * On Windows a mask typed with / ({{language}}/{{namespace}}, as the docs
+ * write it) would otherwise find no local file, and sync would write the
+ * project's texts over the local files. On macOS and Linux the mask stays as
+ * typed.
+ */
+export const toLocalSeparators = (mask, sep = path.sep) =>
+  (mask && sep !== '/') ? mask.split('/').join(sep) : mask
+
+/** --path-mask and --reference-language-path-mask with the local separator. */
+export const useLocalSeparators = (opt) => {
+  if (opt.pathMask) opt.pathMask = toLocalSeparators(opt.pathMask)
+  if (opt.referenceLanguagePathMask) opt.referenceLanguagePathMask = toLocalSeparators(opt.referenceLanguagePathMask)
+}
 
 /**
  * The project's source language, as the Locize project has it. A sync with

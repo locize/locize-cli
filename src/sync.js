@@ -21,7 +21,7 @@ import addLanguage from './addLanguage.js'
 import { resolveGitCompareRef, getChangedKeysByNamespace, filterComparedToChangedKeys } from './gitChangedKeys.js'
 import os from 'node:os'
 import lngCodes from './lngs.js'
-import { fillPathMask, pathMaskFor, toLocalCode, fromLocalCode, checkReferenceLanguagePathMask } from './localPaths.js'
+import { fillPathMask, pathMaskFor, toLocalCode, fromLocalCode, checkReferenceLanguagePathMask, useLocalSeparators } from './localPaths.js'
 import { readUntranslatable } from './androidUntranslatable.js'
 import cleanPath, { esc, maskSegmentPattern } from './cleanPath.js'
 import parseDownloadKey, { isWritableKey } from './parseDownloadKey.js'
@@ -1024,6 +1024,7 @@ async function syncInternal (opt) {
   opt.pathMaskInterpolationPrefix = opt.pathMaskInterpolationPrefix || '{{'
   opt.pathMaskInterpolationSuffix = opt.pathMaskInterpolationSuffix || '}}'
   opt.pathMask = opt.pathMask || `${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}${path.sep}${opt.pathMaskInterpolationPrefix}namespace${opt.pathMaskInterpolationSuffix}`
+  useLocalSeparators(opt)
   opt.languageFolderPrefix = opt.languageFolderPrefix || ''
   opt.pathMask = opt.pathMask.replace(`${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`, `${opt.languageFolderPrefix}${opt.pathMaskInterpolationPrefix}language${opt.pathMaskInterpolationSuffix}`)
   if (!opt.dry && opt.clean) cleanPath(opt)

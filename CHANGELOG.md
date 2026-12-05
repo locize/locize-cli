@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [12.13.4](https://github.com/locize/locize-cli/compare/v12.13.3...v12.13.4) - 2026-12-05
+
+- On Windows, a `--path-mask` or `--reference-language-path-mask` typed with
+  `/` (such as `{{language}}/{{namespace}}`, as the docs write masks) found no
+  local file. `sync` then sent nothing and wrote the project's texts over the
+  local files, so a change not yet in Locize was lost; `save-missing` sent
+  nothing. `sync`, `save-missing` and `download` now read a `/` in a mask as
+  the folder separator on every system, so such a mask works on Windows as on
+  macOS and Linux: `sync` also removes and writes the language folders again
+  (see "Before you run it" in the sync docs), and `download --language` with
+  `--language-folder-prefix` writes without the prefixed folder. The default
+  mask was not affected. On macOS and Linux nothing changes.
+
 ## [12.13.3](https://github.com/locize/locize-cli/compare/v12.13.2...v12.13.3) - 2026-12-05
 
 - `sync` against a project created a moment ago, whose languages file the

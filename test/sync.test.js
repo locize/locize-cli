@@ -496,7 +496,41 @@ describe('sync (fetch-only mock, temp dir)', () => {
       version: 'v1',
       path: tempDir,
       format: 'csv',
-      pathMask: ['{{language}}', '{{namespace}}'].join(path.sep), // the local files are read by path.sep (Windows)
+      pathMask: ['{{language}}', '{{namespace}}'].join(path.sep),
+      pathMaskInterpolationPrefix: '{{',
+      pathMaskInterpolationSuffix: '}}',
+      skipEmpty: false
+    })
+
+    expect(updates).toEqual([{ bye: 'Goodbye' }])
+  })
+
+  it('reads the local files of a mask typed with / (as the docs write it), also on Windows', async () => {
+    const updates = []
+    global.fetch = createFetchSimulator([
+      jsonHandler('/languages/', { en: { isReferenceLanguage: true } }, 200),
+      jsonHandler('/download/', [{ key: 'pid/v1/en/common', url: 'http://api/pid/v1/en/common', size: 10, isPrivate: false }], 200),
+      {
+        match: (url) => url.includes('/update/'),
+        response: async (url, options) => {
+          updates.push(JSON.parse(options.body))
+          return { status: 200, headers: { get: () => 'application/json' }, json: async () => ({}) }
+        }
+      },
+      jsonHandler('/pid/v1/en/common', { hello: 'world' }, 200)
+    ])
+    vi.spyOn(global, 'setTimeout').mockImplementation((fn) => { fn(); return 0 })
+    fs.mkdirSync(path.join(tempDir, 'locales', 'en'), { recursive: true })
+    fs.writeFileSync(path.join(tempDir, 'locales', 'en', 'common.json'), JSON.stringify({ hello: 'world', bye: 'Goodbye' }))
+
+    await sync({
+      apiEndpoint: 'http://api',
+      apiKey: 'key',
+      projectId: 'pid',
+      version: 'v1',
+      path: tempDir,
+      format: 'json',
+      pathMask: 'locales/{{language}}/{{namespace}}',
       pathMaskInterpolationPrefix: '{{',
       pathMaskInterpolationSuffix: '}}',
       skipEmpty: false
@@ -515,7 +549,7 @@ describe('sync (fetch-only mock, temp dir)', () => {
       path: tempDir,
       format: 'csv',
       referenceLanguageOnly: false,
-      pathMask: ['{{language}}', '{{namespace}}'].join(path.sep), // the local files are read by path.sep (Windows)
+      pathMask: ['{{language}}', '{{namespace}}'].join(path.sep),
       pathMaskInterpolationPrefix: '{{',
       pathMaskInterpolationSuffix: '}}',
       skipEmpty: false,
@@ -602,7 +636,7 @@ describe('sync (fetch-only mock, temp dir)', () => {
       version: 'v1',
       path: tempDir,
       format: 'po',
-      pathMask: ['{{language}}', '{{namespace}}'].join(path.sep), // the local files are read by path.sep (Windows)
+      pathMask: ['{{language}}', '{{namespace}}'].join(path.sep),
       pathMaskInterpolationPrefix: '{{',
       pathMaskInterpolationSuffix: '}}',
       skipEmpty: false
