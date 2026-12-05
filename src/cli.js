@@ -555,8 +555,8 @@ program
     console.log('  Examples:')
     console.log()
     console.log('    $ locize sync')
-    console.log('    $ locize sync --path ./locales --version production')
-    console.log('    $ locize sync --api-key <apiKey> --project-id <projectId> --path ./locales --version production --format flat')
+    console.log('    $ locize sync --path ./locales --ver production')
+    console.log('    $ locize sync --api-key <apiKey> --project-id <projectId> --path ./locales --ver production --format flat')
     console.log()
   })
 
@@ -641,8 +641,8 @@ program
     console.log('  Examples:')
     console.log()
     console.log('    $ locize save-missing')
-    console.log('    $ locize save-missing --path ./locales --version production')
-    console.log('    $ locize save-missing --api-key <apiKey> --project-id <projectId> --path ./locales --version production --format flat')
+    console.log('    $ locize save-missing --path ./locales --ver production')
+    console.log('    $ locize save-missing --api-key <apiKey> --project-id <projectId> --path ./locales --ver production --format flat')
     console.log()
   })
 
