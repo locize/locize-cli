@@ -378,7 +378,8 @@ describe('sync with local files in none of the project\'s source language (fetch
       writeFile('en/common.json')
       const remote = project(emptyAtFirst())
 
-      await expect(sync(baseOpt())).resolves.toBeUndefined()
+      // the local files are read by path.sep (Windows)
+      await expect(sync({ ...baseOpt(), pathMask: ['{{language}}', '{{namespace}}'].join(path.sep) })).resolves.toBeUndefined()
       expect(exitSpy).not.toHaveBeenCalled()
       expect(remote.added).toEqual([])
       expect(remote.writes.length).toBeGreaterThan(0)
