@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [12.13.3](https://github.com/locize/locize-cli/compare/v12.13.2...v12.13.3) - 2026-12-05
+
+- `sync` against a project created a moment ago, whose languages file the
+  server has not built yet, waits for that file (up to 15 seconds) before it
+  creates any language. With it, the run knows the project's source language
+  and stops before any change when no local file is in it (12.13.1): before,
+  it created the local languages first (files in `en-US` next to a project in
+  `en`) and never stopped. A dry run against such a project no longer fails
+  with "no languages yet" either. A project still without languages after the
+  wait is set up from the local languages as before. The wait also comes
+  before the error for an unknown project id, so that error now takes about
+  15 seconds longer.
+- `migrate` (with folders named by language, the default, also run by
+  i18next-cli's `locize-migrate`) stops before any change, as `sync` does
+  since 12.13.1, when no folder is in the project's source language and a
+  language of the folders is not in the project. Before, folders in `en-US`
+  next to a project in `en` added `en-US` and uploaded the source texts into
+  it. The message names the way out: rename the source folder to the
+  project's code, migrate a folder without a language code alone with
+  `--language`, or add the language in the project settings first. It waits
+  for the languages file of a project created a moment ago as `sync` does; a
+  project still without languages after the wait gets every local language,
+  as before; here too, an unknown project id now takes about 15 seconds
+  longer before its error.
+
 ## [12.13.2](https://github.com/locize/locize-cli/compare/v12.13.1...v12.13.2) - 2026-12-03
 
 - security: update `gettext-converter` to 1.4.2. Converting a `.po` file wrote

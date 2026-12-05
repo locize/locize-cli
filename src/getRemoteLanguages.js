@@ -62,4 +62,27 @@ const getRemoteLanguages = async (opt) => {
   return lngs
 }
 
+/**
+ * Reads the languages file again, three times 5 seconds apart, while it is
+ * empty: the server builds it in the background, for a project created a
+ * moment ago and after languages were added. Throws the last EMPTY_LANGUAGES
+ * error if it stays empty, and any other error at once.
+ */
+// what a run prints before it waits for the languages file of a project
+export const noLanguagesYet = (opt) => `no languages for project "${opt.projectId}" yet (a new project gets them within seconds), checking again for up to 15 seconds...`
+
+export const waitForRemoteLanguages = async (opt) => {
+  let lastError
+  for (let i = 0; i < 3; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5000))
+    try {
+      return await getRemoteLanguages(opt)
+    } catch (err) {
+      if (err.code !== 'EMPTY_LANGUAGES') throw err
+      lastError = err
+    }
+  }
+  throw lastError
+}
+
 export default getRemoteLanguages

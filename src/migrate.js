@@ -3,7 +3,8 @@ import path from 'node:path'
 import flatten from 'flat'
 import colors from 'colors'
 import request from './request.js'
-import getRemoteLanguages from './getRemoteLanguages.js'
+import getRemoteLanguages, { waitForRemoteLanguages, noLanguagesYet } from './getRemoteLanguages.js'
+import sourceLanguageStop from './sourceLanguageStop.js'
 import addLanguage from './addLanguage.js'
 import os from 'node:os'
 import mapLimit from './mapLimit.js'
@@ -227,13 +228,24 @@ const migrate = async (opt) => {
     try {
       remoteLanguages = await getRemoteLanguages(opt)
     } catch (err) {
-      // A project without any languages yet is fine for migrate — every local
-      // language is created below via addLanguage before the upload.
-      if (err.code === 'EMPTY_LANGUAGES' && opt.apiKey) {
-        remoteLanguages = []
-      } else {
+      if (err.code !== 'EMPTY_LANGUAGES' || !opt.apiKey) {
         console.error(colors.red(err.stack))
-        process.exit(1)
+        return process.exit(1)
+      }
+      // A project created a moment ago has no languages file yet: wait for it,
+      // so the check below knows the project's source language (as sync does).
+      // A project still without languages after that is fine for migrate:
+      // every local language is created below via addLanguage before the
+      // upload, without that check.
+      console.log(colors.grey(noLanguagesYet(opt)))
+      try {
+        remoteLanguages = await waitForRemoteLanguages(opt)
+      } catch (stillEmpty) {
+        if (stillEmpty.code !== 'EMPTY_LANGUAGES') {
+          console.error(colors.red(stillEmpty.stack))
+          return process.exit(1)
+        }
+        remoteLanguages = []
       }
     }
     const localLanguages = []
@@ -241,6 +253,22 @@ const migrate = async (opt) => {
       if (localLanguages.indexOf(n.language) < 0) localLanguages.push(n.language)
     })
     const notExistingLanguages = localLanguages.filter((l) => remoteLanguages.indexOf(l) < 0)
+    // No folder in the project's source language while one of the local
+    // languages is missing in the project (folders in en-US, project in en):
+    // migrate would add that language next to the source and upload the
+    // source texts into it. Stop before any change, as sync does. A folder of
+    // source files without a language code is migrated with --language.
+    if (remoteLanguages.length > 0 && notExistingLanguages.length > 0 && localLanguages.indexOf(opt.referenceLanguage) < 0) {
+      throw sourceLanguageStop({
+        found: localLanguages,
+        missing: notExistingLanguages,
+        source: opt.referenceLanguage,
+        command: 'migrate',
+        run: 'migration',
+        renameWhat: 'folder',
+        withoutCode: `- or, if your source files are in a folder without a language code, migrate that folder alone with --language ${opt.referenceLanguage} --path <folder>, and the other folders from a path without it,`
+      })
+    }
     if (notExistingLanguages.length === 0) {
       try {
         await upload(opt, nss)

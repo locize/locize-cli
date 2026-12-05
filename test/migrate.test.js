@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -128,6 +128,11 @@ describe('migrate on a project without languages yet (bootstrap)', () => {
       jsonHandler('/update/', {}, 200)
     ])
     global.fetch = fetchSim
+    // the wait for the languages file and the pause after creating the languages resolve at once
+    vi.spyOn(global, 'setTimeout').mockImplementation((fn) => {
+      fn()
+      return 0
+    })
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'locize-migrate-empty-test-'))
     for (const lng of ['en', 'de']) {
       const lngDir = path.join(tempDir, lng)
@@ -140,8 +145,9 @@ describe('migrate on a project without languages yet (bootstrap)', () => {
   afterEach(() => {
     global.fetch = origFetch
     fs.rmSync(tempDir, { recursive: true, force: true })
+    vi.restoreAllMocks()
   })
-  it('creates all local languages and uploads', { timeout: 20000 }, async () => {
+  it('creates all local languages and uploads', async () => {
     const opt = {
       apiEndpoint: 'http://api',
       apiKey: 'key',
@@ -154,6 +160,142 @@ describe('migrate on a project without languages yet (bootstrap)', () => {
     await expect(migrate(opt)).resolves.toBeUndefined()
     expect(added.sort()).toEqual(['de', 'en'])
     expect(fetchSim.mock.calls.some(call => call[0].includes('/missing/'))).toBe(true)
+  })
+})
+
+describe('migrate with folders in none of the project\'s source language', () => {
+  let migrate, tempDir, origFetch, added, reads
+  const writeFolder = (lng) => {
+    fs.mkdirSync(path.join(tempDir, lng), { recursive: true })
+    fs.writeFileSync(path.join(tempDir, lng, 'common.json'), JSON.stringify({ hello: 'world' }))
+  }
+  // a project in en and de, or one whose languages file answers each read anew
+  const project = (languages = { en: { isReferenceLanguage: true }, de: {} }) => {
+    const fetchSim = createFetchSimulator([
+      {
+        match: (url, options) => url.includes('/language/') && (options.method || '').toLowerCase() === 'post',
+        response: async (url) => {
+          added.push(url.split('/').pop())
+          return { status: 200, headers: { get: () => 'application/json' }, json: async () => ({}), statusText: 'OK' }
+        }
+      },
+      {
+        match: (url) => url.includes('/languages/'),
+        response: async () => {
+          reads++
+          const body = typeof languages === 'function' ? languages() : languages
+          return { status: 200, headers: { get: () => 'application/json' }, json: async () => body, statusText: 'OK' }
+        }
+      },
+      jsonHandler('/missing/', {}, 200),
+      jsonHandler('/update/', {}, 200)
+    ])
+    global.fetch = fetchSim
+    return { uploads: () => fetchSim.mock.calls.filter(([url]) => url.includes('/missing/') || url.includes('/update/')) }
+  }
+  const opt = () => ({ apiEndpoint: 'http://api', apiKey: 'key', projectId: 'pid', version: 'v1', parseLanguage: true, path: tempDir, format: 'json' })
+
+  beforeEach(async () => {
+    origFetch = global.fetch
+    added = []
+    reads = 0
+    vi.spyOn(global, 'setTimeout').mockImplementation((fn) => {
+      fn()
+      return 0
+    })
+    vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'locize-migrate-source-test-'))
+    migrate = (await import('../src/migrate.js')).default
+  })
+  afterEach(() => {
+    global.fetch = origFetch
+    fs.rmSync(tempDir, { recursive: true, force: true })
+    vi.restoreAllMocks()
+  })
+
+  it('folders in en-US, project in en: stops before any change', async () => {
+    writeFolder('en-US')
+    writeFolder('de')
+    const remote = project()
+    await expect(migrate(opt())).rejects.toThrow('none of them in this project\'s source language "en", and "en-US" is not in the project.')
+    expect(added).toEqual([])
+    expect(remote.uploads()).toEqual([])
+  })
+
+  it('names the ways out, the --language one for a folder without a code', async () => {
+    writeFolder('en-US')
+    project()
+    const err = await migrate(opt()).catch((e) => e)
+    expect(err.message).toContain('rename the folder of your source files to "en"')
+    expect(err.message).toContain('A migration would try to add "en-US"')
+    expect(err.message).toContain('migrate that folder alone with --language en --path <folder>, and the other folders from a path without it')
+    expect(err.message).toContain('add it in the project settings first')
+    expect(err.message).toContain('then migrate again.')
+  })
+
+  it('also for target folders only, when one of their languages is not in the project', async () => {
+    writeFolder('it')
+    const remote = project()
+    await expect(migrate(opt())).rejects.toThrow('Stopped before any change')
+    expect(added).toEqual([])
+    expect(remote.uploads()).toEqual([])
+  })
+
+  it('also against a project created a moment ago: waits for its languages file first', async () => {
+    writeFolder('en-US')
+    const remote = project(() => (reads === 1 ? {} : { en: { isReferenceLanguage: true } }))
+    await expect(migrate(opt())).rejects.toThrow('Stopped before any change')
+    expect(reads).toBe(2)
+    expect(added).toEqual([])
+    expect(remote.uploads()).toEqual([])
+  })
+
+  it('goes on when the source folder is there: creates the missing language and uploads', async () => {
+    writeFolder('en')
+    writeFolder('it')
+    const remote = project()
+    await expect(migrate(opt())).resolves.toBeUndefined()
+    expect(added).toEqual(['it'])
+    expect(remote.uploads().length).toBeGreaterThan(0)
+  })
+
+  it('goes on with folders of languages the project has only', async () => {
+    writeFolder('de')
+    const remote = project()
+    await expect(migrate(opt())).resolves.toBeUndefined()
+    expect(added).toEqual([])
+    expect(remote.uploads().length).toBeGreaterThan(0)
+  })
+
+  it('another error at the first read: exits at once, without waiting', async () => {
+    writeFolder('en-US')
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    project({ message: 'languages file unreadable' })
+    await migrate(opt())
+    expect(exitSpy).toHaveBeenCalledWith(1)
+    expect(reads).toBe(1)
+    expect(added).toEqual([])
+  })
+
+  it('another error while waiting: exits at once', async () => {
+    writeFolder('en-US')
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const remote = project(() => (reads === 1 ? {} : { message: 'languages file unreadable' }))
+    await migrate(opt())
+    expect(exitSpy).toHaveBeenCalledWith(1)
+    expect(reads).toBe(2)
+    expect(added).toEqual([])
+    expect(remote.uploads()).toEqual([])
+  })
+
+  it('a project still without languages after the wait: every local language is created as before', async () => {
+    writeFolder('en-US')
+    project({})
+    await expect(migrate(opt())).resolves.toBeUndefined()
+    expect(reads).toBe(4)
+    expect(added).toEqual(['en-US'])
   })
 })
 

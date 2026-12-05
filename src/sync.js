@@ -6,7 +6,8 @@ import request from './request.js'
 import flatten from 'flat'
 import cloneDeep from 'lodash.clonedeep'
 import getRemoteNamespace from './getRemoteNamespace.js'
-import getRemoteLanguages from './getRemoteLanguages.js'
+import getRemoteLanguages, { waitForRemoteLanguages, noLanguagesYet } from './getRemoteLanguages.js'
+import sourceLanguageStop from './sourceLanguageStop.js'
 import convertToDesiredFormat from './convertToDesiredFormat.js'
 import parseLocalLanguages from './parseLocalLanguages.js'
 import parseLocalReference from './parseLocalReference.js'
@@ -849,17 +850,15 @@ const checkSourceLanguageIsLocal = (opt, localLanguages, missingRemotely) => {
   if (sourceIsLocal) return
   // a source folder may still hold another format's file: it is not named as a language of the local files
   const found = withFiles.filter((l) => l !== source)
-  const list = (lngs) => lngs.map((l) => `"${l}"`).join(', ')
-  const them = list(missing)
-  const one = missing.length === 1
-  throw new Error([
-    `Stopped before any change: the local files are in ${list(found)}, ${found.length === 1 ? 'not' : 'none of them'} in this project's source language "${source}", and ${them} ${one ? 'is' : 'are'} not in the project.`,
-    `A sync would try to add ${them} to the project next to "${source}" and find no local file in "${source}" to send. Either:`,
-    `- rename the folder or file of your source files to "${source}",`,
-    '- or, if your source files have no language code (such as values/strings.xml or messages.properties), name them with --reference-language-path-mask,',
-    `- or, if ${them} should be ${one ? 'a language' : 'languages'} of ${one ? 'its' : 'their'} own, add ${one ? 'it' : 'them'} in the project settings first,`,
-    'then sync again.'
-  ].join('\n'))
+  throw sourceLanguageStop({
+    found,
+    missing,
+    source,
+    command: 'sync',
+    run: 'sync',
+    renameWhat: 'folder or file',
+    withoutCode: '- or, if your source files have no language code (such as values/strings.xml or messages.properties), name them with --reference-language-path-mask,'
+  })
 }
 
 /**
@@ -887,18 +886,8 @@ const bootstrapRemoteLanguages = async (opt) => {
     throw err
   }
 
-  // the languages file is regenerated asynchronously — retry a few times
-  let lastError
-  for (let i = 0; i < 3; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 5000))
-    try {
-      return await getRemoteLanguages(opt)
-    } catch (err) {
-      lastError = err
-      if (err.code !== 'EMPTY_LANGUAGES') throw err
-    }
-  }
-  throw lastError
+  // the languages file is regenerated asynchronously
+  return waitForRemoteLanguages(opt)
 }
 
 async function continueToSync (opt) {
@@ -907,10 +896,19 @@ async function continueToSync (opt) {
   try {
     remoteLanguages = await getRemoteLanguages(opt)
   } catch (err) {
-    // A project without languages is bootstrapped on the fly (unless this is
-    // a dry run or we have no key to create them with).
-    if (err.code !== 'EMPTY_LANGUAGES' || !opt.apiKey || opt.dry) throw err
-    remoteLanguages = await bootstrapRemoteLanguages(opt)
+    if (err.code !== 'EMPTY_LANGUAGES') throw err
+    // A project created a moment ago has no languages file yet. Waiting for it
+    // lets the run go the normal way, through checkSourceLanguageIsLocal, which
+    // needs the project's source language. Only a project still without
+    // languages after that is bootstrapped on the fly (unless this is a dry run
+    // or we have no key to create them with).
+    console.log(colors.grey(noLanguagesYet(opt)))
+    try {
+      remoteLanguages = await waitForRemoteLanguages(opt)
+    } catch (stillEmpty) {
+      if (stillEmpty.code !== 'EMPTY_LANGUAGES' || !opt.apiKey || opt.dry) throw stillEmpty
+      remoteLanguages = await bootstrapRemoteLanguages(opt)
+    }
   }
 
   // Languages that exist locally but not remotely are created too — the

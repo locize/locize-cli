@@ -57,7 +57,8 @@ describe('sync with local files in none of the project\'s source language (fetch
           return jsonResponse({})
         }
       },
-      { match: (url) => url.includes('/languages/'), response: async () => jsonResponse(languages) },
+      // a function answers each read anew (a languages file that is still empty at first)
+      { match: (url) => url.includes('/languages/'), response: async () => jsonResponse(typeof languages === 'function' ? languages() : languages) },
       { match: (url) => url.includes('/stats/project/'), response: async () => jsonResponse({ v1: { en: { common: { segmentsTranslated: 1, segmentsTotal: 1 } }, de: { common: { segmentsTranslated: 1, segmentsTotal: 1 } } } }) },
       { match: (url) => url.includes('/download/'), response: async () => jsonResponse([]) },
       {
@@ -337,6 +338,74 @@ describe('sync with local files in none of the project\'s source language (fetch
       await expect(sync({ ...baseOpt(), referenceLanguagePathMask: '{{namespace}}', namespace: 'common' })).resolves.toBeUndefined()
       expect(exitSpy).not.toHaveBeenCalled()
       expect(remote.added).toEqual(['it'])
+    })
+  })
+
+  // the server builds the languages file of a new project in the background: a run right after the project was
+  // created reads it empty at first, and must not create the files' language before it knows the source language
+  describe('a project created a moment ago, whose languages file is still empty', () => {
+    const emptyAtFirst = (languages = { en: { isReferenceLanguage: true }, de: {} }) => {
+      let reads = 0
+      return () => (reads++ === 0 ? {} : languages)
+    }
+
+    it('files in en-US, project in en: waits for the file, then stops before any write', async () => {
+      writeFile('en-US/common.json')
+      const before = listLocal()
+      const remote = project(emptyAtFirst())
+
+      await sync(baseOpt())
+      expect(exitSpy).toHaveBeenCalledWith(1)
+      expect(remote.added).toEqual([])
+      expect(remote.writes).toEqual([])
+      expect(remote.onlyLanguagesRead()).toBe(true)
+      expect(listLocal()).toEqual(before)
+      expect(stoppedWith()).toContain('Stopped before any change: the local files are in "en-US", not in this project\'s source language "en"')
+    })
+
+    it('also on a dry run, which before failed with "no languages yet"', async () => {
+      writeFile('en-US/common.json')
+      const remote = project(emptyAtFirst())
+
+      await sync({ ...baseOpt(), dry: true })
+      expect(exitSpy).toHaveBeenCalledWith(1)
+      expect(remote.added).toEqual([])
+      expect(stoppedWith()).toContain('Stopped before any change')
+      expect(stoppedWith()).not.toContain('no languages yet')
+    })
+
+    it('files in the source language: waits for the file, then syncs without creating a language', async () => {
+      writeFile('en/common.json')
+      const remote = project(emptyAtFirst())
+
+      await expect(sync(baseOpt())).resolves.toBeUndefined()
+      expect(exitSpy).not.toHaveBeenCalled()
+      expect(remote.added).toEqual([])
+      expect(remote.writes.length).toBeGreaterThan(0)
+    })
+
+    it('a file that stays empty: read three more times, then the error as before (dry run, no language created)', async () => {
+      writeFile('en-US/common.json')
+      let reads = 0
+      const remote = project(() => { reads++; return {} })
+
+      await sync({ ...baseOpt(), dry: true })
+      expect(reads).toBe(4)
+      expect(exitSpy).toHaveBeenCalledWith(1)
+      expect(remote.added).toEqual([])
+      expect(stoppedWith()).toContain('no languages yet')
+    })
+
+    it('another error while waiting is passed on at once', async () => {
+      writeFile('en-US/common.json')
+      let reads = 0
+      const remote = project(() => (reads++ === 0 ? {} : { message: 'languages file unreadable' }))
+
+      await sync(baseOpt())
+      expect(reads).toBe(2)
+      expect(exitSpy).toHaveBeenCalledWith(1)
+      expect(remote.added).toEqual([])
+      expect(stoppedWith()).toContain('languages file unreadable')
     })
   })
 })
