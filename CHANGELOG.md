@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [12.14.0](https://github.com/locize/locize-cli/compare/v12.13.4...v12.14.0) - 2026-12-10
+
+- An option of `true` or `false` also works without a value, which means
+  `true`: `--dry` is the same as `--dry true`, `-R` the same as `-R true`.
+  This holds for every such option of every command (`sync`, `download`,
+  `save-missing`, `migrate`, `copy-version`, `publish-version`, `format` and
+  `merge-workspace`). `--dry true` and `--dry false` work as before, and an
+  option left out keeps its default. A value other than `true` or `false` is
+  now refused with a message before the command runs; before, it counted as
+  `false` (`--dry yes` ran for real, `-R no` counted as `true`). So give such
+  an option without a value after a command's argument, not in front of it:
+  `locize format ./locales --dry`.
+- New option names, as the Locize app names these things: `--proposal` for
+  `--review` (sends target languages as review proposals) and
+  `--source-language-only` for `--reference-language-only` (`-R` stays).
+  `--help` shows the new names. The old names keep working until locize-cli
+  13. Given both with different values (`--proposal true --review false`),
+  the command stops with a message.
+- `sync` and `download` with `--workspace` (or `--branch`) use the
+  workspace's own version, so `--ver` has no effect there. They now say so in
+  a warning when `--ver` names a version other than `latest`, and run as
+  before.
+- `download`, `sync` and `format` writing a nested format (such as `--format
+  json`) wrote an array full of `null` where the numbered keys of an object
+  lay far apart: `list.0` and `list.1000` became an array of 1,001 places,
+  999 of them `null`. Such an object stays an object now: the check that
+  turns a mostly empty array into an object now also
+  counts the last key of the array.
+- `copy-version --help` describes `--ignore-if-version-exists` (it skips the
+  copy when the target version exists already) instead of repeating the text
+  of `--project-id`.
+
 ## [12.13.4](https://github.com/locize/locize-cli/compare/v12.13.3...v12.13.4) - 2026-12-05
 
 - On Windows, a `--path-mask` or `--reference-language-path-mask` typed with

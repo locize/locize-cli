@@ -977,17 +977,18 @@ async function syncInternal (opt) {
   }
 
   if (opt.autoTranslate && !opt.referenceLanguageOnly) {
-    console.log(colors.yellow('Using the "--auto-translate true" option together with the "--reference-language-only false" option might result in inconsistent target language translations (automatic translation vs. what is sent direcly to locize).'))
+    console.log(colors.yellow('Using the "--auto-translate true" option together with the "--source-language-only false" option might result in inconsistent target language translations (automatic translation vs. what is sent directly to Locize).'))
   }
 
-  // --review only ever applies to target languages, and by default sync looks
-  // at the reference language alone: without this the option would silently do
-  // nothing on the very command someone reaches for first.
+  // --proposal (old name --review) only ever applies to target languages, and
+  // by default sync looks at the reference language alone: without this the
+  // option would silently do nothing on the very command someone reaches for
+  // first. The messages name the options as --help does since 12.14.0
   if (opt.review && opt.referenceLanguageOnly) {
-    console.log(colors.yellow('The "--review true" option only applies to target languages. Add "--reference-language-only false" to actually send them, otherwise only your reference language is synced and nothing goes to review.'))
+    console.log(colors.yellow('The "--proposal" option (old name "--review") only applies to target languages. Add "--source-language-only false" to actually send them, otherwise only your source language is synced and nothing goes to review.'))
   }
   if (opt.needsReview && opt.referenceLanguageOnly) {
-    console.log(colors.yellow('The "--needs-review true" option only applies to target languages. Add "--reference-language-only false" to actually send them, otherwise only your reference language is synced and nothing gets marked.'))
+    console.log(colors.yellow('The "--needs-review" option only applies to target languages. Add "--source-language-only false" to actually send them, otherwise only your source language is synced and nothing gets marked.'))
   }
 
   opt.version = opt.version || 'latest'

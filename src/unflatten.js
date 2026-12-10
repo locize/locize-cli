@@ -65,6 +65,23 @@ const unflatten = (data, testNatural) => {
       return (Object.prototype.hasOwnProperty.call(r, e) && r[e]) || (r[e] = (!isNumber || hasLeadingZero || tooHighNumberToBeAnArrayIndex) ? (keys.length - 1 === j ? data[i] : {}) : [])
     }, result)
   }
+  // every array checked once more as it ends up: the check above runs before each key is added, so the gap the last key
+  // of an array makes was never checked (`a.0` and `a.1000` wrote 1,001 places, 999 of them null; 2026-12-10). It only
+  // adds: an array the check above marked stays marked, as before. A loop, not a recursion: a key may have thousands of
+  // segments
+  const toCheck = [[result, undefined]]
+  while (toCheck.length) {
+    const [node, path] = toCheck.pop()
+    Object.keys(node).forEach((k) => {
+      const child = node[k]
+      if (!child || typeof child !== 'object') return
+      const childPath = path === undefined ? k : `${path}.${k}`
+      if (Array.isArray(child) && child.length > 50 && Object.values(child).length < (child.length / 2)) {
+        shouldConvertArray[childPath] = true
+      }
+      toCheck.push([child, childPath])
+    })
+  }
   const arrsToConvert = Object.keys(shouldConvertArray)
   arrsToConvert.forEach((arrToConvert) => {
     const parts = arrToConvert.split('.')

@@ -38,6 +38,18 @@ describe('sync (fetch-only mock, temp dir)', () => {
     vi.restoreAllMocks()
   })
 
+  // 12.14.0: --proposal and --source-language-only are the names --help shows; the old ones still work
+  it('names --proposal and --source-language-only in its hints, as --help does', async () => {
+    const lines = []
+    vi.spyOn(console, 'log').mockImplementation((...a) => lines.push(colors.strip(a.join(' '))))
+    const base = { apiEndpoint: 'http://api', apiKey: 'key', projectId: 'pid', version: 'v1', path: tempDir, format: 'json', dry: true }
+    await sync({ ...base, review: true, needsReview: true, referenceLanguageOnly: true })
+    await sync({ ...base, autoTranslate: true, referenceLanguageOnly: false })
+    expect(lines).toContain('The "--proposal" option (old name "--review") only applies to target languages. Add "--source-language-only false" to actually send them, otherwise only your source language is synced and nothing goes to review.')
+    expect(lines).toContain('The "--needs-review" option only applies to target languages. Add "--source-language-only false" to actually send them, otherwise only your source language is synced and nothing gets marked.')
+    expect(lines).toContain('Using the "--auto-translate true" option together with the "--source-language-only false" option might result in inconsistent target language translations (automatic translation vs. what is sent directly to Locize).')
+  })
+
   afterAll(() => {
     setTimeout(() => process.exit(0), 100)
   })

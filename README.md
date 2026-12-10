@@ -49,6 +49,8 @@ locize sync --project-id <your-project-id> --path ./locales
 
 Sync sends the keys of your source language to Locize, deletes in Locize the keys you deleted locally, and writes the translations back into your files, one folder per language and one file per namespace (`locales/en/common.json`). Commit your files first: sync writes into them. What to check before the first run, and every option: [sync](https://www.locize.com/docs/integration/cli/sync).
 
+An option of `true` or `false` also works without a value, which means `true`: `locize sync --dry` is the same as `locize sync --dry true`. Since 12.14.0, `--review` is called `--proposal` and `--reference-language-only` is called `--source-language-only` (`-R`); the old names keep working until locize-cli 13.
+
 
 ## Moved to www.locize.com
 
