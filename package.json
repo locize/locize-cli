@@ -1,6 +1,6 @@
 {
   "name": "locize-cli",
-  "version": "12.13.4",
+  "version": "12.14.0",
   "description": "Locize CLI to import locales",
   "type": "module",
   "main": "./dist/cjs/index.js",
