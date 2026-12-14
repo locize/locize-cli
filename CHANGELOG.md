@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [12.14.1](https://github.com/locize/locize-cli/compare/v12.14.0...v12.14.1) - 2026-12-14
+
+- `--auto-translate-review` sends `false` as well as `true`, as given. Left out, the CLI sends nothing and the
+  Locize API's default applies: today that is `false`; once automatic translations follow the review workflow on
+  every channel (to be announced in the Locize News), the project's review setting decides. Before, `false` was not
+  sent at all.
+- `save-missing`, `add` and `migrate` take `--auto-translate-review` too, so a pipeline can ask for review proposals
+  or for direct saving with every command that adds keys.
+
 ## [12.14.0](https://github.com/locize/locize-cli/compare/v12.13.4...v12.14.0) - 2026-12-10
 
 - An option of `true` or `false` also works without a value, which means

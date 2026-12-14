@@ -56,6 +56,19 @@ describe('add (fetch-only mock, temp dir)', () => {
     ]).toContain(headers['X-User-Agent'])
   })
 
+  // 12.14.1: --auto-translate-review goes to the api as given
+  it('sends autoTranslateReview as given: false, true or nothing', async () => {
+    const opt = { apiEndpoint: 'http://api', apiKey: 'key', projectId: 'pid', version: 'v1', namespace: 'common', key: 'hello', value: 'world', language: 'en', path: tempDir }
+    await expect(add({ ...opt, autoTranslateReview: false })).resolves.toBeUndefined()
+    await expect(add({ ...opt, autoTranslateReview: true })).resolves.toBeUndefined()
+    await expect(add({ ...opt })).resolves.toBeUndefined()
+    const updateUrls = fetchSim.mock.calls.filter(c => c[0].includes('/update/')).map(c => c[0])
+    expect(updateUrls).toHaveLength(3)
+    expect(updateUrls[0]).toContain('autotranslatereview=false')
+    expect(updateUrls[1]).toContain('autotranslatereview=true')
+    expect(updateUrls[2]).not.toContain('autotranslatereview')
+  })
+
   it('removes multiple keys with a single update request per language', async () => {
     const opt = { apiEndpoint: 'http://api', apiKey: 'key', projectId: 'pid', version: 'v1', namespace: 'common', language: 'en', data: { title: null, subtitle: null }, path: tempDir }
     await expect(add(opt)).resolves.toBeUndefined()

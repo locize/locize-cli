@@ -105,6 +105,10 @@ const transfer = async (opt, ns) => {
     if (isFirst && replace) {
       queryParams.append('replace', 'true')
     }
+    // the api reads autotranslatereview only when automatic translation runs, so every language may carry it
+    if (typeof opt.autoTranslateReview === 'boolean') {
+      queryParams.append('autotranslatereview', String(opt.autoTranslateReview))
+    }
     const queryString = queryParams.size > 0 ? '?' + queryParams.toString() : ''
     try {
       const { res, obj } = await request(url + queryString, {

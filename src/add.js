@@ -25,6 +25,13 @@ const _add = async (opt) => {
     .replace('{{ns}}', opt.namespace)
     .replace('{{namespace}}', opt.namespace)
 
+  // the api reads autotranslatereview only when automatic translation runs, so every language may carry it
+  const queryParams = new URLSearchParams()
+  if (typeof opt.autoTranslateReview === 'boolean') {
+    queryParams.append('autotranslatereview', String(opt.autoTranslateReview))
+  }
+  const queryString = queryParams.size > 0 ? '?' + queryParams.toString() : ''
+
   const data = payloadOf(opt)
   const removing = isRemoval(data)
   const label = keyLabel(opt, data)
@@ -36,7 +43,7 @@ const _add = async (opt) => {
   }
 
   try {
-    const { res, obj } = await request(url, {
+    const { res, obj } = await request(url + queryString, {
       method: 'post',
       headers: {
         Authorization: opt.apiKey

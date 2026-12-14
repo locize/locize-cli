@@ -1,4 +1,4 @@
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -78,6 +78,45 @@ describe('missing (fetch-only mock)', () => {
       })
       expect(sent).toEqual([{ b: 'B' }])
     } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
+
+  // 12.14.1: --auto-translate-review goes to the api as given, on every language
+  it('sends autoTranslateReview as given: false, true or nothing', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'locize-missing-test-'))
+    fs.mkdirSync(path.join(tempDir, 'en'))
+    fs.writeFileSync(path.join(tempDir, 'en', 'common.json'), JSON.stringify({ a: 'A', b: 'B' }))
+    const fetchSim = createFetchSimulator([
+      jsonHandler('/languages/pid', { en: { isReferenceLanguage: true } }),
+      jsonHandler('/missing/pid/v1/en/common', {}),
+      jsonHandler('/pid/v1/en/common', { a: 'A' })
+    ])
+    global.fetch = fetchSim
+    vi.spyOn(global, 'setTimeout').mockImplementation((fn) => { fn(); return 0 })
+    try {
+      const base = {
+        format: 'json',
+        apiEndpoint: 'http://api',
+        apiKey: 'key',
+        projectId: 'pid',
+        version: 'v1',
+        path: tempDir,
+        pathMask: ['{{language}}', '{{namespace}}'].join(path.sep),
+        pathMaskInterpolationPrefix: '{{',
+        pathMaskInterpolationSuffix: '}}'
+      }
+      await missing({ ...base, autoTranslateReview: false })
+      await missing({ ...base, autoTranslateReview: true })
+      await missing(base)
+      // the full URL, query included, is what fetch was called with
+      const sent = fetchSim.mock.calls.filter(([url]) => url.includes('/missing/pid/v1/en/common')).map(([url]) => url)
+      expect(sent).toHaveLength(3)
+      expect(sent[0]).toContain('autotranslatereview=false')
+      expect(sent[1]).toContain('autotranslatereview=true')
+      expect(sent[2]).not.toContain('autotranslatereview')
+    } finally {
+      vi.restoreAllMocks()
       fs.rmSync(tempDir, { recursive: true, force: true })
     }
   })

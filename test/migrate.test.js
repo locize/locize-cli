@@ -41,6 +41,28 @@ describe('migrate (fetch-only mock, temp dir)', () => {
     // Check fetch was called for /update/
     expect(fetchSim.mock.calls.some(call => call[0].includes('/update/'))).toBe(true)
   })
+
+  // 12.14.1: --auto-translate-review goes to the api as given
+  it('sends autoTranslateReview as given: false, true or nothing', async () => {
+    const opt = {
+      apiEndpoint: 'http://api',
+      apiKey: 'key',
+      projectId: 'pid',
+      version: 'v1',
+      language: 'en',
+      path: path.join(tempDir, 'en'),
+      format: 'json',
+      replace: true
+    }
+    await expect(migrate({ ...opt, autoTranslateReview: false })).resolves.toBeUndefined()
+    await expect(migrate({ ...opt, autoTranslateReview: true })).resolves.toBeUndefined()
+    await expect(migrate({ ...opt })).resolves.toBeUndefined()
+    const updateUrls = fetchSim.mock.calls.filter(call => call[0].includes('/update/')).map(call => call[0])
+    expect(updateUrls).toHaveLength(3)
+    expect(updateUrls[0]).toContain('autotranslatereview=false')
+    expect(updateUrls[1]).toContain('autotranslatereview=true')
+    expect(updateUrls[2]).not.toContain('autotranslatereview')
+  })
 })
 
 describe('migrate with download option', () => {

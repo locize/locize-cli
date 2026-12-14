@@ -470,8 +470,8 @@ async function update (opt, lng, ns, shouldOmit = false) {
     } else if (opt.autoTranslate === false && lng === opt.referenceLanguage) {
       queryParams.append('autotranslate', 'false')
     }
-    if (opt.autoTranslateReview && lng === opt.referenceLanguage) {
-      queryParams.append('autotranslatereview', 'true')
+    if (typeof opt.autoTranslateReview === 'boolean' && lng === opt.referenceLanguage) {
+      queryParams.append('autotranslatereview', String(opt.autoTranslateReview))
     }
     /**
      * Push target languages as review proposals instead of writing them:

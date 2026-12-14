@@ -170,6 +170,7 @@ describe('cli: true and false work as before', () => {
       skipDelete: false,
       updateValues: false,
       autoTranslate: undefined,
+      autoTranslateReview: undefined,
       version: 'latest'
     })
     expect(err).toBe('')
@@ -203,6 +204,37 @@ describe('cli: true and false work as before', () => {
     expect(m.format).not.toHaveBeenCalled()
     expect(err).toContain("argument 'locales' is invalid")
   })
+})
+
+describe('cli: --auto-translate-review, sent as given on the four commands that add keys', () => {
+  // the option reaches sync, missing, add and migrate as true, false or undefined; undefined sends
+  // nothing, so the api's default applies
+  const commands = [
+    ['sync', [], m.sync],
+    ['save-missing', [], m.missing],
+    ['add', ['common', 'title', 'a value', '-l', 'en'], m.add],
+    ['migrate', [], m.migrate]
+  ]
+
+  for (const [command, args, fn] of commands) {
+    it(`${command}: left out undefined, false false, true and without a value true`, async () => {
+      await run(command, ...args, ...KEY)
+      expect(opt(fn).autoTranslateReview).toBeUndefined()
+      fn.mockReset()
+
+      await run(command, ...args, ...KEY, '--auto-translate-review', 'false')
+      expect(opt(fn).autoTranslateReview).toBe(false)
+      fn.mockReset()
+
+      await run(command, ...args, ...KEY, '--auto-translate-review', 'true')
+      expect(opt(fn).autoTranslateReview).toBe(true)
+      fn.mockReset()
+
+      await run(command, ...args, ...KEY, '--auto-translate-review')
+      expect(opt(fn).autoTranslateReview).toBe(true)
+      fn.mockReset()
+    })
+  }
 })
 
 describe('cli: --proposal and --source-language-only, the old names keep working', () => {

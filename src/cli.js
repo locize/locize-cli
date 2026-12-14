@@ -130,6 +130,11 @@ const warnVerWithoutEffect = (options) => {
   console.warn(colors.yellow(`  warning: --ver ${options.ver} has no effect together with --${term}, which always uses the ${term}'s own version.`))
 }
 
+// the four commands that add keys carry the same --auto-translate-review text: the option goes to the api as given,
+// and left out the api's default applies. The text names no date, as it stays in every installed CLI long after the
+// api's default changes
+const autoTranslateReviewHelp = 'When auto-translating, true sends the results as review proposals for languages that have review proposals enabled, false does not. Without it, the Locize API\'s default applies.'
+
 const program = new LocizeCommand()
 
 program
@@ -154,6 +159,7 @@ program
   .option('-f, --format <json>', 'File format of namespaces (default: json)', 'json')
   .option('-r, --replace [true|false]', 'This will empty the optionally existing namespace before saving the new translations. (default: false)', 'false')
   .option('-d, --download [true|false]', 'Download all translations after migration. (default: false)', 'false')
+  .option('--auto-translate-review [true|false]', autoTranslateReviewHelp)
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
   .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
@@ -185,6 +191,8 @@ program
       options.path = path.join(process.cwd(), options.path)
     }
 
+    const autoTranslateReview = options.autoTranslateReview === 'true' ? true : options.autoTranslateReview === 'false' ? false : undefined
+
     migrate({
       cdnType: cdnType || cdnTypeOfEndpoint(apiEndpoint),
       apiKey,
@@ -196,7 +204,8 @@ program
       parseLanguage: options.parseLanguage === 'true',
       format: options.format,
       replace: options.replace === 'true',
-      download: options.download === 'true'
+      download: options.download === 'true',
+      autoTranslateReview
     })
   })
   .on('--help', () => {
@@ -216,6 +225,7 @@ program
   .option('-i, --project-id <projectId>', 'The project-id that should be used')
   .option('-l, --language <lng>', 'The language that should be targeted')
   .option('-v, --ver <version>', 'The version that should be targeted (default: latest)')
+  .option('--auto-translate-review [true|false]', autoTranslateReviewHelp)
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
   .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
@@ -250,6 +260,8 @@ program
 
     const version = options.ver || config.ver || config.version || process.env.LOCIZE_VERSION || process.env.LOCIZE_VER || 'latest'
 
+    const autoTranslateReview = options.autoTranslateReview === 'true' ? true : options.autoTranslateReview === 'false' ? false : undefined
+
     add({
       cdnType: cdnType || cdnTypeOfEndpoint(apiEndpoint),
       apiKey,
@@ -259,7 +271,8 @@ program
       version,
       namespace,
       key,
-      value
+      value,
+      autoTranslateReview
     })
   })
   .on('--help', () => {
@@ -508,7 +521,7 @@ program
   .option('--cf, --clean-local-files [true|false]', 'Removes all local files without removing any folder (default: false)', 'false')
   .option('-u, --update-values [true|false]', 'This will update values of existing translations. (default: false)', 'false')
   .option('--auto-translate [true|false]', 'This will trigger auto-translation of updated translations.')
-  .option('--auto-translate-review [true|false]', 'When auto-translating, send the results as review proposals for languages that have review proposals enabled. (default: false)', 'false')
+  .option('--auto-translate-review [true|false]', autoTranslateReviewHelp)
   .option('--proposal [true|false]', 'Send target languages as review proposals instead of writing them directly; needs --source-language-only false and review proposals enabled for those languages. (default: false)', 'false')
   .option('--review [true|false]', 'Send target languages as review proposals (deprecated: use --proposal)')
   .option('--needs-review [true|false]', 'Write target languages directly but mark every sent value as needing review (the editor lists them in the review queue until someone confirms them); needs --source-language-only false. Ignored together with --proposal. (default: false)', 'false')
@@ -572,7 +585,7 @@ program
     const dry = options.dry === 'true'
     const updateValues = options.updateValues === 'true'
     const autoTranslate = options.autoTranslate === 'true' ? true : options.autoTranslate === 'false' ? false : undefined
-    const autoTranslateReview = options.autoTranslateReview === 'true'
+    const autoTranslateReview = options.autoTranslateReview === 'true' ? true : options.autoTranslateReview === 'false' ? false : undefined
     const review = options.proposal === 'true'
     const needsReview = options.needsReview === 'true'
     const autoTranslateLanguages = options.autoTranslateLanguages
@@ -656,6 +669,7 @@ program
   .option('--reference-language-only [true|false]', 'Check for changes in reference language only (deprecated: use --source-language-only)')
   .option('-l, --language <lng>', 'The language that should be targeted')
   .option('-n, --namespace <ns>', 'The namespace that should be targeted (you can also pass a comma separated list)')
+  .option('--auto-translate-review [true|false]', autoTranslateReviewHelp)
   .option('-a, --api-endpoint <url>', `Specify the api-endpoint url that should be used (default: ${defaultApiEndpoint})`)
   .option('-C, --config-path <configPath>', `Specify the path to the optional Locize config file (default: ${configInWorkingDirectory} or ${configInHome})`)
   .option('--ct, --cdn-type <standard|pro>', `Specify the cdn endpoint that should be used (depends on which cdn type you've in your Locize project) (default: ${defaultCdnType})`)
@@ -697,6 +711,7 @@ program
     const languageFolderPrefix = options.languageFolderPrefix || ''
     const referenceLanguageOnly = options.sourceLanguageOnly !== 'false'
     const pathMask = options.pathMask
+    const autoTranslateReview = options.autoTranslateReview === 'true' ? true : options.autoTranslateReview === 'false' ? false : undefined
 
     missing({
       cdnType: cdnType || cdnTypeOfEndpoint(apiEndpoint),
@@ -714,7 +729,8 @@ program
       namespace,
       dry,
       pathMask,
-      referenceLanguagePathMask: options.referenceLanguagePathMask || undefined
+      referenceLanguagePathMask: options.referenceLanguagePathMask || undefined,
+      autoTranslateReview
     })
   })
   .on('--help', () => {

@@ -45,7 +45,13 @@ const saveMissing = async (opt, lng, ns) => {
   if (Object.keys(data).length === 0 || opt.dry) return
   const payloadKeysLimit = 1000
   async function send (d, isRetrying = false) {
-    const { res, obj } = await request(opt.apiEndpoint + '/missing/' + opt.projectId + '/' + opt.version + '/' + lng + '/' + ns.namespace, {
+    // the api reads autotranslatereview only when automatic translation runs, so every language may carry it
+    const queryParams = new URLSearchParams()
+    if (typeof opt.autoTranslateReview === 'boolean') {
+      queryParams.append('autotranslatereview', String(opt.autoTranslateReview))
+    }
+    const queryString = queryParams.size > 0 ? '?' + queryParams.toString() : ''
+    const { res, obj } = await request(opt.apiEndpoint + '/missing/' + opt.projectId + '/' + opt.version + '/' + lng + '/' + ns.namespace + queryString, {
       method: 'post',
       body: d,
       headers: {

@@ -364,6 +364,153 @@ describe('sync (fetch-only mock, temp dir)', () => {
     }
   )
 
+  // 12.14.1: --auto-translate-review goes to the api as given, false too; left out, nothing goes and the
+  // api's default applies
+  it(
+    'appends autotranslatereview as given, only on the reference language update',
+    async () => {
+      const TEST_PROJECT_ID = 'pid'
+      const TEST_VERSION = 'v1'
+      const TEST_API_KEY = 'api-key'
+      const languages = ['en', 'de']
+      const namespaces = ['common']
+
+      const initialData = {
+        en: { common: { hello: 'world' } },
+        de: { common: { hallo: 'welt' } }
+      }
+
+      const updateUrls = []
+
+      function customFetch (url) {
+        if (url.includes('/languages/')) {
+          return Promise.resolve({
+            status: 200,
+            headers: { get: () => 'application/json' },
+            json: async () => ({ en: { isReferenceLanguage: true }, de: {} })
+          })
+        }
+
+        if (url.includes('/download/')) {
+          return Promise.resolve({
+            status: 200,
+            headers: { get: () => 'application/json' },
+            json: async () =>
+              languages.flatMap(lng =>
+                namespaces.map(ns => ({
+                  key: `${TEST_PROJECT_ID}/${TEST_VERSION}/${lng}/${ns}`,
+                  url: `http://api/${TEST_PROJECT_ID}/${TEST_VERSION}/${lng}/${ns}`,
+                  size: 10,
+                  isPrivate: false
+                }))
+              )
+          })
+        }
+
+        if (url.includes('/update/')) {
+          updateUrls.push(url)
+          return Promise.resolve({
+            status: 200,
+            headers: { get: () => 'application/json' },
+            json: async () => ({ success: true })
+          })
+        }
+
+        for (const lng of languages) {
+          for (const ns of namespaces) {
+            if (url.includes(`/${TEST_PROJECT_ID}/${TEST_VERSION}/${lng}/${ns}`)) {
+              return Promise.resolve({
+                status: 200,
+                headers: { get: () => 'application/json' },
+                json: async () => initialData[lng][ns]
+              })
+            }
+          }
+        }
+
+        throw new Error('Unexpected fetch: ' + url)
+      }
+
+      global.fetch = customFetch
+      tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'locize-sync-test-atr-'))
+
+      const mod = await import('../src/sync.js')
+      sync = mod.default
+
+      const baseOpt = {
+        apiEndpoint: 'http://api',
+        projectId: TEST_PROJECT_ID,
+        apiKey: TEST_API_KEY,
+        version: TEST_VERSION,
+        languages,
+        namespace: namespaces.join(','),
+        path: tempDir,
+        format: 'json',
+        pathMask: `{{language}}${path.sep}{{namespace}}`,
+        pathMaskInterpolationPrefix: '{{',
+        pathMaskInterpolationSuffix: '}}',
+        skipEmpty: false
+      }
+
+      // First sync to populate local files
+      await sync(baseOpt)
+
+      const enCommonPath = path.join(tempDir, 'en', 'common.json')
+      const changeEn = (key) => {
+        const content = JSON.parse(fs.readFileSync(enCommonPath, 'utf-8'))
+        content[key] = 'newvalue'
+        fs.writeFileSync(enCommonPath, JSON.stringify(content, null, 2))
+      }
+
+      const originalSetTimeout = global.setTimeout
+      vi.spyOn(global, 'setTimeout').mockImplementation((fn) => {
+        fn()
+        return 0
+      })
+
+      // false goes as false, the way it is given
+      changeEn('newkey1')
+      updateUrls.length = 0
+      await sync({ ...baseOpt, autoTranslateReview: false })
+      const falseUpdate = updateUrls.find(url => url.includes(`/${TEST_VERSION}/en/common`))
+      expect(falseUpdate).toBeDefined()
+      expect(decodeURIComponent(falseUpdate)).toContain('autotranslatereview=false')
+
+      // true goes as true
+      changeEn('newkey2')
+      updateUrls.length = 0
+      await sync({ ...baseOpt, autoTranslateReview: true })
+      const trueUpdate = updateUrls.find(url => url.includes(`/${TEST_VERSION}/en/common`))
+      expect(trueUpdate).toBeDefined()
+      expect(decodeURIComponent(trueUpdate)).toContain('autotranslatereview=true')
+
+      // left out: no autotranslatereview, the project's review setting decides
+      changeEn('newkey3')
+      updateUrls.length = 0
+      await sync(baseOpt)
+      const leftOutUpdate = updateUrls.find(url => url.includes(`/${TEST_VERSION}/en/common`))
+      expect(leftOutUpdate).toBeDefined()
+      expect(decodeURIComponent(leftOutUpdate)).not.toContain('autotranslatereview')
+
+      // a non-reference language never carries the param
+      changeEn('newkey4')
+      const deCommonPath = path.join(tempDir, 'de', 'common.json')
+      const deContent = JSON.parse(fs.readFileSync(deCommonPath, 'utf-8'))
+      deContent.newkey = 'newvalue'
+      fs.writeFileSync(deCommonPath, JSON.stringify(deContent, null, 2))
+      updateUrls.length = 0
+      await sync({ ...baseOpt, referenceLanguageOnly: false, autoTranslateReview: true })
+      const deUpdate = updateUrls.find(url => url.includes(`/${TEST_VERSION}/de/common`))
+      expect(deUpdate).toBeDefined()
+      expect(decodeURIComponent(deUpdate)).not.toContain('autotranslatereview')
+      const enUpdate = updateUrls.find(url => url.includes(`/${TEST_VERSION}/en/common`))
+      expect(enUpdate).toBeDefined()
+      expect(decodeURIComponent(enUpdate)).toContain('autotranslatereview=true')
+
+      global.setTimeout = originalSetTimeout
+    }
+  )
+
   it(
     'appends review only on target languages, never on the reference language',
     async () => {
