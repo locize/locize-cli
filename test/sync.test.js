@@ -106,6 +106,153 @@ describe('sync (fetch-only mock, temp dir)', () => {
     expect(fs.readFileSync(path.join(tempDir, 'de', 'common.csv'), 'utf8')).toBe('\ufeff"key","en","de"\n"hello","world","welt"\n')
   })
 
+  // the download at the end writes Locize's text over a local one that was not sent: the output names it
+  describe('texts that differ from Locize', () => {
+    const remote = { title: 'Old title', intro: 'Old intro', same: 'Same' }
+    const base = { apiEndpoint: 'http://api', apiKey: 'key', projectId: 'pid', version: 'v1', format: 'json', referenceLanguageOnly: true }
+    const gets = '2 texts in en/common differ from Locize, your file gets the texts from Locize: intro, title'
+    const wouldGet = '2 texts in en/common differ from Locize, your file would get the texts from Locize: intro, title'
+    const dryTip = 'tip: with --update-values true, sync sends your texts instead and replaces the ones in Locize'
+    let lines
+    let updates
+    const differ = () => lines.filter((l) => l.includes('differ from Locize'))
+    const tips = () => lines.filter((l) => l.startsWith('tip: ') && l.includes('--update-values'))
+    const fileOf = (lng) => path.join(tempDir, lng, 'common.json')
+    const writeLocal = (content, lng = 'en') => {
+      fs.mkdirSync(path.dirname(fileOf(lng)), { recursive: true })
+      fs.writeFileSync(fileOf(lng), JSON.stringify(content))
+    }
+    const readLocal = (lng = 'en') => JSON.parse(fs.readFileSync(fileOf(lng), 'utf8'))
+    // every wait 20 times shorter, their order kept
+    const shortenWaits = () => {
+      const realSetTimeout = global.setTimeout
+      vi.spyOn(global, 'setTimeout').mockImplementation((fn, ms) => realSetTimeout(fn, (ms || 0) / 20))
+    }
+    const serve = (byLanguage, headers) => {
+      const simulate = createFetchSimulator([
+        jsonHandler('/languages/', Object.fromEntries(Object.keys(byLanguage).map((l) => [l, l === 'en' ? { isReferenceLanguage: true } : {}]))),
+        jsonHandler('/update/', {}),
+        jsonHandler('/download/', Object.keys(byLanguage).map((l) => ({ key: `pid/v1/${l}/common`, size: 10, isPrivate: false }))),
+        ...Object.keys(byLanguage).map((l) => jsonHandler(`/pid/v1/${l}/common`, byLanguage[l], 200, headers))
+      ])
+      global.fetch = (url, options) => {
+        if (String(url).includes('/update/')) updates.push(JSON.parse(options.body))
+        return simulate(url, options)
+      }
+    }
+
+    beforeEach(() => {
+      lines = []
+      updates = []
+      vi.spyOn(console, 'log').mockImplementation((...a) => lines.push(colors.strip(a.join(' '))))
+      serve({ en: remote })
+      writeLocal({ intro: 'New intro', same: 'Same', title: 'New title' })
+    })
+
+    it('names them and points to --update-values, and sends nothing', async () => {
+      await sync({ ...base, path: tempDir })
+      expect(differ()).toEqual([gets])
+      expect(tips()).toEqual(['tip: to send your texts instead and replace the ones in Locize, restore your files and run sync with --update-values true'])
+      expect(updates).toEqual([])
+      expect(readLocal()).toEqual(remote)
+    })
+
+    it('names them in a dry run too, and leaves the file alone', async () => {
+      await sync({ ...base, path: tempDir, dry: true })
+      expect(differ()).toEqual([wouldGet])
+      expect(tips()).toEqual([dryTip])
+      expect(readLocal()).toEqual({ intro: 'New intro', same: 'Same', title: 'New title' })
+    })
+
+    it('says nothing of it when --update-values sends them', async () => {
+      await sync({ ...base, path: tempDir, dry: true, updateValues: true })
+      expect(lines).toContain('updating 2 keys in en/common...')
+      expect(differ().concat(tips())).toEqual([])
+    })
+
+    // Locize answers an update before it has published it, so the download has to wait for a changed text as for a new key
+    it('--update-values: the file keeps the text it sent, and the next sync sends nothing', async () => {
+      shortenWaits()
+      let published = { ...remote }
+      global.fetch = async (url, options) => {
+        if (String(url).includes('/update/')) {
+          const sent = JSON.parse(options.body)
+          updates.push(sent)
+          setTimeout(() => { published = { ...published, ...sent } }, 3000)
+        }
+        return createFetchSimulator([
+          jsonHandler('/languages/', { en: { isReferenceLanguage: true } }),
+          jsonHandler('/update/', {}),
+          jsonHandler('/download/', [{ key: 'pid/v1/en/common', size: 10, isPrivate: false }]),
+          jsonHandler('/pid/v1/en/common', published)
+        ])(url, options)
+      }
+      const local = { intro: 'New intro', same: 'Same', title: 'New title' }
+
+      await sync({ ...base, path: tempDir, updateValues: true })
+      expect(updates).toEqual([{ intro: 'New intro', title: 'New title' }])
+      expect(readLocal()).toEqual(local)
+      expect(lines).not.toContain('nothing to update for en/common')
+
+      await sync({ ...base, path: tempDir, updateValues: true })
+      expect(updates).toHaveLength(1)
+      expect(readLocal()).toEqual(local)
+      expect(lines).toContain('nothing to update for en/common')
+    })
+
+    it('says nothing of it when no text differs', async () => {
+      writeLocal(remote)
+      await sync({ ...base, path: tempDir })
+      expect(lines).toContain('nothing to update for en/common')
+      expect(differ().concat(tips())).toEqual([])
+    })
+
+    // an empty local text counts as missing: its key goes, no text comes into the file
+    it.each([[{}, 'removing 1 keys in en/common: title'], [{ skipDelete: true }, 'skipping the removal of 1 keys in en/common...']])('leaves an empty local text to the line on removed keys (%j)', async (options, line) => {
+      writeLocal({ ...remote, title: '' })
+      await sync({ ...base, ...options, path: tempDir, dry: true })
+      expect(lines.some((l) => l === line || l === line.replace('removing', 'would remove'))).toBe(true)
+      expect(differ().concat(tips())).toEqual([])
+    })
+
+    it('says nothing of a language the download leaves out', async () => {
+      serve({ en: remote, de: { title: 'Titel' }, fr: { title: 'Titre' } })
+      writeLocal(remote)
+      writeLocal({ title: 'Neuer Titel' }, 'de')
+      writeLocal({ title: 'Nouveau titre' }, 'fr')
+      await sync({ ...base, path: tempDir, referenceLanguageOnly: false, languages: ['en', 'de'] })
+      expect(differ()).toEqual(['1 texts in de/common differ from Locize, your file gets the texts from Locize: title'])
+      expect(readLocal('de')).toEqual({ title: 'Titel' })
+      expect(readLocal('fr')).toEqual({ title: 'Nouveau titre' })
+    })
+
+    it('--proposal: names a proposed text, as the file gets the one Locize still has', async () => {
+      serve({ en: remote, de: { title: 'Titel' } })
+      writeLocal(remote)
+      writeLocal({ title: 'Neuer Titel' }, 'de')
+      shortenWaits()
+      await sync({ ...base, path: tempDir, referenceLanguageOnly: false, review: true, updateValues: true })
+      expect(updates).toEqual([{ title: 'Neuer Titel' }])
+      expect(differ()).toEqual(['1 texts in de/common differ from Locize, your file gets the texts from Locize: title'])
+      expect(tips()).toEqual([])
+      expect(readLocal('de')).toEqual({ title: 'Titel' })
+    })
+
+    it.each(['clean', 'cleanLocalFiles'])('%s: gives no tip, as the real run removes the files before it reads them', async (option) => {
+      await sync({ ...base, path: tempDir, dry: true, [option]: true })
+      expect(differ()).toEqual([wouldGet])
+      expect(tips()).toEqual([])
+    })
+
+    it('--compare-modification-time: says that Locize is newer, without --update-values as well', async () => {
+      serve({ en: remote }, { 'last-modified': new Date(Date.now() + 60000).toUTCString() })
+      await sync({ ...base, path: tempDir, compareModificationTime: true })
+      expect(lines).toContain('updating 2 keys in en/common locally...')
+      expect(differ().concat(tips())).toEqual([])
+      expect(readLocal()).toEqual(remote)
+    })
+  })
+
   it('--clean removes stale local files and deletes nothing remotely', async () => {
     fs.mkdirSync(path.join(tempDir, 'en'))
     fs.writeFileSync(path.join(tempDir, 'en', 'common.json'), '{"hello":"world"}')

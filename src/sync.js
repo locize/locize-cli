@@ -196,7 +196,28 @@ const cleanupLanguages = (opt, remoteLanguages) => {
   })
 }
 
-const listRemovedKeys = (keys) => keys.length <= 50 ? keys.join(', ') : `${keys.slice(0, 50).join(', ')} ... and ${keys.length - 50} more`
+const listKeys = (keys) => keys.length <= 50 ? keys.join(', ') : `${keys.slice(0, 50).join(', ')} ... and ${keys.length - 50} more`
+
+// what downloadAll writes when languages or namespaces are given; the reference language always comes along
+const isDownloaded = (opt, language, namespace) => {
+  if (opt.language && opt.language !== language && language !== opt.referenceLanguage) return false
+  if (opt.languages && opt.languages.length > 0 && opt.languages.indexOf(language) < 0 && language !== opt.referenceLanguage) return false
+  if (opt.namespace && opt.namespace !== namespace) return false
+  if (opt.namespaces && opt.namespaces.length > 0 && opt.namespaces.indexOf(namespace) < 0) return false
+  return true
+}
+
+// The texts that differ and that this sync does not send as they are, so the download at the end puts the ones from
+// Locize into the file. Which side changed is not known here, only with --compare-modification-time (toUpdateLocally).
+// An empty local text counts as missing: its key is removed or skipped, and that has its own line.
+const textsNotSent = (opt, ns, differing) => {
+  if (!isDownloaded(opt, ns.language, ns.namespace)) return []
+  // a review proposal leaves the text in Locize as it is until someone accepts it
+  const isProposal = opt.review && ns.language !== opt.referenceLanguage
+  const sent = new Set(opt.updateValues && !isProposal ? ns.diff.toUpdate : [])
+  const removed = new Set(ns.diff.toRemove)
+  return differing.filter((k) => !sent.has(k) && !removed.has(k))
+}
 
 const backupDeleted = (opt, ns, now) => {
   if (opt.dry || ns.diff.toRemove.length === 0) return
@@ -341,10 +362,7 @@ async function downloadAll (opt, remoteLanguages, omitRef = false, manipulate) {
         const { language } = parseDownloadKey(download.key)
         opt.isPrivate = download.isPrivate
 
-        if (opt.language && opt.language !== language && language !== opt.referenceLanguage) return
-        if (opt.languages && opt.languages.length > 0 && opt.languages.indexOf(language) < 0 && language !== opt.referenceLanguage) return
-        if (opt.namespace && opt.namespace !== namespace) return
-        if (opt.namespaces && opt.namespaces.length > 0 && opt.namespaces.indexOf(namespace) < 0) return
+        if (!isDownloaded(opt, language, namespace)) return
 
         if (opt.unpublished) opt.raw = true
         const { result: ns } = await getRemoteNamespace(opt, language, namespace)
@@ -384,10 +402,7 @@ async function downloadAll (opt, remoteLanguages, omitRef = false, manipulate) {
       const { language, namespace } = parseDownloadKey(download.key)
       opt.isPrivate = download.isPrivate
 
-      if (opt.language && opt.language !== language && language !== opt.referenceLanguage) return
-      if (opt.languages && opt.languages.length > 0 && opt.languages.indexOf(language) < 0 && language !== opt.referenceLanguage) return
-      if (opt.namespace && opt.namespace !== namespace) return
-      if (opt.namespaces && opt.namespaces.length > 0 && opt.namespaces.indexOf(namespace) < 0) return
+      if (!isDownloaded(opt, language, namespace)) return
 
       const { result: ns, lastModified } = await getRemoteNamespace(opt, language, namespace)
 
@@ -561,6 +576,8 @@ async function handleSync (opt, remoteLanguages, localNamespaces) {
   const localMissingNamespaces = checkForMissingLocalNamespaces(downloads, localNamespaces, opt)
 
   const compared = await compareNamespaces(opt, localNamespaces)
+  // every text that differs, also those --changed-only leaves out below: the download writes them all
+  const differing = new Map(compared.map((ns) => [ns, ns.diff.toUpdate]))
 
   if (opt.changedOnly) {
     // changed keys are computed from the reference-language (source) files only
@@ -588,6 +605,7 @@ async function handleSync (opt, remoteLanguages, localNamespaces) {
 
   let wasThereSomethingToUpdate = opt.autoTranslate || false
   let suggestBackupTip = false
+  let suggestUpdateValuesTip = false
 
   async function updateComparedNamespaces () {
     const now = new Date()
@@ -598,13 +616,13 @@ async function handleSync (opt, remoteLanguages, localNamespaces) {
           console.log(colors.bgRed(`skipping the removal of ${ns.diff.toRemove.length} keys in ${ns.language}/${ns.namespace}...`))
           if (opt.dry) console.log(colors.bgRed(`skipped to remove ${ns.diff.toRemove.join(', ')} in ${ns.language}/${ns.namespace}...`))
         } else {
-          console.log(colors.red(`${opt.dry ? 'would remove' : 'removing'} ${ns.diff.toRemove.length} keys in ${ns.language}/${ns.namespace}: ${listRemovedKeys(ns.diff.toRemove)}`))
+          console.log(colors.red(`${opt.dry ? 'would remove' : 'removing'} ${ns.diff.toRemove.length} keys in ${ns.language}/${ns.namespace}: ${listKeys(ns.diff.toRemove)}`))
           if (!opt.dry && opt.backupDeletedPath) backupDeleted(opt, ns, now)
           if (!opt.dry && !opt.backupDeletedPath) suggestBackupTip = true
         }
       }
       if (ns.diff.toRemoveLocally.length > 0) {
-        console.log(colors.red(`${opt.dry ? 'would remove' : 'removing'} ${ns.diff.toRemoveLocally.length} keys in ${ns.language}/${ns.namespace} locally: ${listRemovedKeys(ns.diff.toRemoveLocally)}`))
+        console.log(colors.red(`${opt.dry ? 'would remove' : 'removing'} ${ns.diff.toRemoveLocally.length} keys in ${ns.language}/${ns.namespace} locally: ${listKeys(ns.diff.toRemoveLocally)}`))
       }
       if (ns.diff.toAdd.length > 0) {
         console.log(colors.green(`adding ${ns.diff.toAdd.length} keys in ${ns.language}/${ns.namespace}...`))
@@ -624,12 +642,21 @@ async function handleSync (opt, remoteLanguages, localNamespaces) {
           console.log(colors.yellow(`updating ${ns.diff.toUpdate.length} keys in ${ns.language}/${ns.namespace}${opt.autoTranslate ? ' with automatic translation' : ''}...`))
           if (opt.dry) console.log(colors.yellow(`would update ${ns.diff.toUpdate.join(', ')} in ${ns.language}/${ns.namespace}...`))
         }
-        if (ns.diff.toUpdateLocally.length > 0) {
-          console.log(colors.yellow(`updating ${ns.diff.toUpdateLocally.length} keys in ${ns.language}/${ns.namespace} locally...`))
-          if (opt.dry) console.log(colors.yellow(`would update ${ns.diff.toUpdateLocally.join(', ')} in ${ns.language}/${ns.namespace} locally...`))
-        }
       }
-      const somethingToUpdate = ns.diff.toAdd.concat(opt.skipDelete ? [] : ns.diff.toRemove)/* .concat(ns.diff.toUpdate) */.length > 0
+      // the download below writes these too, with or without --update-values
+      if (ns.diff.toUpdateLocally.length > 0) {
+        console.log(colors.yellow(`updating ${ns.diff.toUpdateLocally.length} keys in ${ns.language}/${ns.namespace} locally...`))
+        if (opt.dry) console.log(colors.yellow(`would update ${ns.diff.toUpdateLocally.join(', ')} in ${ns.language}/${ns.namespace} locally...`))
+      }
+      const notSent = textsNotSent(opt, ns, differing.get(ns))
+      if (notSent.length > 0) {
+        console.log(colors.yellow(`${notSent.length} texts in ${ns.language}/${ns.namespace} differ from Locize, your file ${opt.dry ? 'would get' : 'gets'} the texts from Locize: ${listKeys(notSent)}`))
+        // no tip where --update-values would not help: --clean and --clean-local-files remove the files before they are read
+        if (!opt.updateValues && !opt.review && !opt.clean && !opt.cleanLocalFiles && notSent.some((k) => ns.diff.toUpdate.includes(k))) suggestUpdateValuesTip = true
+      }
+      // changed texts count too: without the longer wait below, the download fetched the text from before this update and
+      // wrote it into the file, and the next sync sent that old text to Locize
+      const somethingToUpdate = ns.diff.toAdd.concat(opt.skipDelete ? [] : ns.diff.toRemove).concat(opt.updateValues ? ns.diff.toUpdate : []).length > 0
       if (!somethingToUpdate) console.log(colors.grey(`nothing to update for ${ns.language}/${ns.namespace}`))
       if (!wasThereSomethingToUpdate && somethingToUpdate) wasThereSomethingToUpdate = true
 
@@ -644,6 +671,11 @@ async function handleSync (opt, remoteLanguages, localNamespaces) {
     })
 
     if (suggestBackupTip) console.log(colors.yellow('tip: use -B <path> (--backup-deleted-path) to keep a local backup of removed segments'))
+    if (suggestUpdateValuesTip) {
+      console.log(colors.yellow(opt.dry
+        ? 'tip: with --update-values true, sync sends your texts instead and replaces the ones in Locize'
+        : 'tip: to send your texts instead and replace the ones in Locize, restore your files and run sync with --update-values true'))
+    }
 
     console.log(colors.grey('syncing...'))
 

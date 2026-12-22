@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [12.14.2](https://github.com/locize/locize-cli/compare/v12.14.1...v12.14.2) - 2026-12-22
+
+- `sync` names the texts that differ from Locize and that it does not send. Without `--update-values true` your file
+  gets the text from Locize for them; until now the output did not mention it. It names them with `--dry`, with
+  `--changed-only` and for texts sent as review proposals too, and a tip points to `--update-values`.
+- `sync --update-values true` waits for Locize to publish when it sent only changed texts, as it does for new keys
+  (5 seconds more). Before, the download could come too early and write the old text back into your file, and the next
+  run then sent that old text to Locize. The output also no longer says "nothing to update" after such an update.
+- `sync --compare-modification-time true` says how many texts are newer in Locize without `--update-values` too, and
+  `--dry` which ones.
+- `sync --help` says it as well, for `--update-values` and `--source-language-only`.
+
 ## [12.14.1](https://github.com/locize/locize-cli/compare/v12.14.0...v12.14.1) - 2026-12-14
 
 - `--auto-translate-review` sends `false` as well as `true`, as given. Left out, the CLI sends nothing and the

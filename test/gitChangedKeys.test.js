@@ -222,6 +222,47 @@ describe('gitChangedKeys', () => {
     expect(logs.some((l) => l.includes('nothing to update for en/emailB'))).toBe(true)
   })
 
+  it('end-to-end (dry): sync --changed-only names every text the download replaces, also those it leaves out', async () => {
+    git(['init', '-b', 'main'], tempDir)
+    writeJson('en/common.json', { title: 'Title', intro: 'Intro' })
+    git(['add', '.'], tempDir)
+    commit(tempDir, 'base')
+    git(['checkout', '-q', '-b', 'feature'], tempDir)
+    writeJson('en/common.json', { title: 'Title on the branch', intro: 'Intro' })
+
+    const { createFetchSimulator, jsonHandler } = await import('./helpers/fetchSimulator.js')
+    const { default: sync } = await import('../src/sync.js')
+    const origFetch = global.fetch
+    const origLog = console.log
+    const logs = []
+    console.log = (...args) => { logs.push(args.join(' ')) }
+    const run = async (updateValues) => {
+      logs.length = 0
+      await sync({ apiEndpoint: 'http://api', apiKey: 'key', projectId: 'pid', version: 'latest', path: tempDir, format: 'json', referenceLanguageOnly: true, changedOnly: true, dry: true, updateValues })
+      return logs.filter((l) => l.includes('differ from Locize') || l.includes('would update'))
+    }
+    try {
+      global.fetch = createFetchSimulator([
+        jsonHandler('/languages/pid', { en: { isReferenceLanguage: true } }),
+        jsonHandler('/download/pid/latest', [{ key: 'pid/latest/en/common', url: 'http://api/pid/latest/en/common', size: 10 }]),
+        // both differ from the file: title changed on the branch, intro in Locize
+        jsonHandler('/pid/latest/en/common', { title: 'Title', intro: 'Intro from Locize' })
+      ])
+      const without = await run(false)
+      expect(without).toHaveLength(1)
+      expect(without[0]).toContain('2 texts in en/common differ from Locize, your file would get the texts from Locize: title, intro')
+
+      const withUpdate = await run(true)
+      expect(withUpdate).toHaveLength(2)
+      expect(withUpdate[0]).toContain('would update title in en/common')
+      expect(withUpdate[1]).toContain('1 texts in en/common differ from Locize, your file would get the texts from Locize: intro')
+      expect(logs.some((l) => l.includes('tip: with --update-values'))).toBe(false)
+    } finally {
+      console.log = origLog
+      global.fetch = origFetch
+    }
+  })
+
   it('treats a file that did not exist at the base as fully changed', async () => {
     git(['init', '-b', 'main'], tempDir)
     writeJson('en/common.json', { a: '1' })

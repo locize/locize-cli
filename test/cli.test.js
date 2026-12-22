@@ -277,7 +277,7 @@ describe('cli: --proposal and --source-language-only, the old names keep working
     await run('sync', '--help')
     expect(out).toMatch(/--proposal \[true\|false\] +Send target languages as review proposals instead of writing them directly; needs --source-language-only false/)
     expect(out).toMatch(/--review \[true\|false\] +Send target languages as review proposals \(deprecated: use --proposal\)/)
-    expect(out).toMatch(/-R, --source-language-only \[true\|false\] +Check for changes in the source language only\. \(default: true\)\n/)
+    expect(out).toMatch(/-R, --source-language-only \[true\|false\] +Check for changes in the source language only; the files of the other languages are always written from Locize\. \(default: true\)\n/)
     expect(out).toMatch(/--reference-language-only \[true\|false\] +Check for changes in reference language only \(deprecated: use --source-language-only\)/)
     expect(out).toMatch(/-d, --dry \[true\|false\] +Dry run \(default: false\)\n/)
     expect(out).toContain('An option of [true|false] given without a value means true: --dry is the same as --dry true.')
