@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 Project versioning adheres to [Semantic Versioning](http://semver.org/).
 Change log format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## [12.15.0](https://github.com/locize/locize-cli/compare/v12.14.2...v12.15.0) - 2026-12-27
+
+- Android files (`--format android`): texts with tags come through whole, with `android-string-resource` 2.6.0.
+  - A `<plurals>` item with a tag keeps its text. Until now everything from the first tag on was left out: `sync` and
+    `migrate` sent `Delete <xliff:g>%1$d</xliff:g> message?` as `Delete `, and `sync` then wrote that into your file.
+    If a project holds such texts, restore your source file and run `sync --update-values true` once.
+  - Texts with tags have readable characters in Locize: `%1$s` and `été` instead of `%1&#x24;s` and `&#xe9;t&#xe9;`. For
+    texts sent before, `sync` names them as different once more; `--update-values true` sends them. The files stay the
+    same either way.
+  - Apostrophes in texts with tags are escaped, so Android builds the file, and a text like `Tom & Jerry <b>x</b>` or
+    HTML with `<br>` no longer stops a `download` or `sync`.
+  - Texts with tags are written in one line, without the spaces the line breaks added in the app. Your files change once.
+- `gettext-converter` is updated to 1.4.3, which fixes
+  [GHSA-m7h9-48qf-35rm](https://github.com/locize/gettext-converter/security/advisories/GHSA-m7h9-48qf-35rm): a `.po`
+  file with very many empty lines could block the parser for a long time. The CLI was not affected, as it passes the
+  file as text.
+
 ## [12.14.2](https://github.com/locize/locize-cli/compare/v12.14.1...v12.14.2) - 2026-12-22
 
 - `sync` names the texts that differ from Locize and that it does not send. Without `--update-values true` your file

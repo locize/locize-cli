@@ -288,4 +288,27 @@ describe('convertToFlatFormat', () => {
       title: { value: 'Titel' }
     })
   })
+
+  // android-string-resource up to 2.5.1 read a plural item up to its first tag, and wrote an unescaped apostrophe
+  // next to a placeholder tag, which aapt2 refuses (2026-12-27)
+  it('reads and writes android texts with tags whole', async () => {
+    const xml = [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">',
+      '  <string name="open">Can\\\'t open <xliff:g id="n">%1$s</xliff:g>, été</string>',
+      '  <plurals name="del">',
+      '    <item quantity="one">Delete <xliff:g id="n">%1$d</xliff:g> message?</item>',
+      '    <item quantity="other"><b>%1$d</b> messages</item>',
+      '  </plurals>',
+      '</resources>'
+    ].join('\n')
+    const flat = await convertToFlatFormat({ format: 'android' }, Buffer.from(xml), 'en')
+    expect(flat).toEqual({
+      open: { value: 'Can\'t open <xliff:g id="n">%1$s</xliff:g>, été' },
+      'del.one': { value: 'Delete <xliff:g id="n">%1$d</xliff:g> message?' },
+      'del.other': { value: '<b>%1$d</b> messages' }
+    })
+    const values = Object.fromEntries(Object.entries(flat).map(([key, { value }]) => [key, value]))
+    expect(await convertToDesiredFormat({ format: 'android' }, 'ns', 'en', values)).toBe(xml)
+  })
 })
